@@ -1502,7 +1502,8 @@ def build_mails(con, cfg):
             lines.append(f"{i['location'] or '未上架':<9} {i['uid']:<17} {i.get('category') or '':<8} {i.get('customer') or '':<6} "
                          f"{i.get('vehicle') or '':<11} {i.get('part') or '':<6} {i['qty']:<5} "
                          f"{i['in_date']}  {i['days']:<8}  {i.get('complaint') or ''}")
-        lines += ["", "处理方式：在仓库看板平台【超期处理】页面操作，或联系仓库现场。", "", f"—— {cfg.get('board_title') or '仓库看板平台'}"]
+        title = cfg.get('board_title') or '售后仓库管理看板'
+        lines += ["", f"处理方式：在{title}【超期处理】页面操作，或联系仓库现场。", "", f"—— {title}"]
         th = "".join(f"<th style='border:1px solid #ccc;padding:4px 8px;background:#DCE6F2'>{h}</th>"
                      for h in ["库位", "编号", "类别", "客户", "车型", "部品", "数量", "入库日期", "在库天数", "抱怨内容"])
         trs = "".join("<tr>" + "".join(f"<td style='border:1px solid #ccc;padding:4px 8px'>{v}</td>" for v in [
@@ -1512,8 +1513,8 @@ def build_mails(con, cfg):
                 f"<p>以下 <b style='color:#C00000'>{len(items)}</b> 个标签的物品已到保管期限，"
                 f"请确认处理（延期需主管批准 / 出库 / 处置）。</p>"
                 f"<table style='border-collapse:collapse;font-size:13px'><tr>{th}</tr>{trs}</table>"
-                f"<p>处理方式：在仓库看板平台【超期处理】页面操作，或联系仓库现场。</p>"
-                f"<p style='color:#666'>—— {htmlmod.escape(cfg.get('board_title') or '仓库看板平台')}</p></div>")
+                f"<p>处理方式：在{htmlmod.escape(title)}【超期处理】页面操作，或联系仓库现场。</p>"
+                f"<p style='color:#666'>—— {htmlmod.escape(title)}</p></div>")
         mails.append({"owner": owner, "to": to, "cc": cc, "count": len(items), "html": html,
                       "subject": f"【超期提醒】{owner} 名下 {len(items)} 件已超保管期 {today():%Y-%m-%d}",
                       "body": "\n".join(lines)})
@@ -2557,5 +2558,5 @@ if __name__ == "__main__":
     threading.Thread(target=sync_loop, daemon=True).start()
     if not os.environ.get("NO_BROWSER"):
         threading.Timer(1.5, lambda: open_ui(url)).start()
-    print(f"{now_str()} 仓库看板平台 v{VERSION} 已启动：{url}")
+    print(f"{now_str()} 售后仓库管理看板 v{VERSION} 已启动：{url}")
     app.run(host="127.0.0.1", port=port, debug=False)
