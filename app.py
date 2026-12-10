@@ -7,6 +7,7 @@
      第一次运行新版时自动复制过来（只复制，不删除原来的）。
 """
 import datetime as dt
+import html as htmlmod
 import io
 import json
 import os
@@ -21,7 +22,7 @@ from email.message import EmailMessage
 import sys
 
 BASE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 sys.path.insert(0, os.path.join(BASE, "lib"))   # 运行组件已打包在 lib 文件夹，不需要另外安装
 
 from flask import Flask, g, jsonify, request, send_file, send_from_directory
@@ -50,23 +51,30 @@ DEFAULT_CFG = {
     "last_mail_date": "",
     "mail_sent_date": "",     # 手动用 Outlook 发完超期邮件的日期
     "start_month": "2026-12",  # 看板起始月份：月度图从这个月开始，最多显示最近 12 个月
-    "default_category": "不良返回品",
+    "default_category": "A类产品",
     "label_dx": 0, "label_dy": 0,   # 60×40 标签打印校准：向右 / 向下偏移（mm）
     "data_version": "",            # 数据最后一次被哪个版本打开过（换版本时先自动备份）
     "role": "",          # 多台电脑共用：""=单机，"host"=主机，"terminal"=现场终端
     "share_dir": "",     # 公司文件服务器上的共享文件夹
     "terminal_id": "",   # 现场终端的名称（默认电脑名）
+    # 看板外观：标题、标语等，在【设置】→「看板外观」里修改（别的单位拿去用时改成自己的）
+    "board_title": "售后仓库管理看板",
+    "board_subtitle": "AS WAREHOUSE MANAGEMENT",
+    "slogan": "",   # 【】里的字放大显示，{} 里的字放大并用金色
+    "slogan2": "",              # {} 里的字用金色；留空则不显示
+    "dept_code": "QA",     # 本部门在标签二维码里的代码
+    "dept_name": "品保",   # 部门代码对应的中文名（扫码时显示）
 }
 # 只属于这台电脑的设置（现场终端不跟主机同步）
 LOCAL_KEYS = ("role", "share_dir", "terminal_id", "label_dx", "label_dy", "data_version",
               "smtp_password", "last_mail_date", "mail_sent_date")
 # 旧件类别：每个类别单独设保管周期。保存在 config.json 的 categories 里
-DEFAULT_CATEGORY = "不良返回品"
+DEFAULT_CATEGORY = "A类产品"
 
 
 def _default_categories(yellow=25, red=30):
-    return [{"name": "不良返回品", "yellow_days": yellow, "retention_days": red, "active": True},
-            {"name": "无偿出库品", "yellow_days": yellow, "retention_days": red, "active": True}]
+    return [{"name": "A类产品", "yellow_days": yellow, "retention_days": red, "active": True},
+            {"name": "B类产品", "yellow_days": yellow, "retention_days": red, "active": True}]
 
 # 库位码：区-列-层。库区代码字母开头，后面可跟字母或数字，最多 4 位（A、AB、A1、B12）；列、层 1～2 位数字
 LOC_RE = re.compile(r"^[A-Z][A-Z0-9]{0,3}-\d{1,2}-\d{1,2}$")
@@ -322,8 +330,10 @@ def parse_code(code):
                                                       int(m[4]), int(m[5]), int(m[6])).strftime("%Y-%m-%d %H:%M:%S")
                 except ValueError:
                     pass
-            if p["dept"].upper() in DEPT_NAMES:
-                p["dept_name"] = DEPT_NAMES[p["dept"].upper()]
+            cfg_ = load_cfg()
+            names = {**DEPT_NAMES, str(cfg_.get("dept_code") or "").upper(): cfg_.get("dept_name") or ""}
+            if names.get(p["dept"].upper()):
+                p["dept_name"] = names[p["dept"].upper()]
             return {"type": "item", "parsed": p, "format": "v1", "code": code}
     # 不是标准格式：可能是输入法吞掉了字母和 #（只剩数字），提醒前台确认
     suspect = bool(re.fullmatch(r"[\d.\s/]+", code)) or len(code) < 6
@@ -749,6 +759,28 @@ def api_overview():
     rows = [dict(r) for r in con.execute("SELECT * FROM items WHERE status<>?", (BAD_STATUS,))]
     t = today()
     months = _show_months(cfg)
+    dcat = cfg["default_category"]
+    for r in rows:
+        r["category"] = r.get("category") or dcat
+
+    # 类别卡片：始终按全部数据统计（不受筛选影响）
+    cats = []
+    allcur = [enrich(r, cfg) for r in rows if r["status"] == "在库"]
+    names = [c["name"] for c in cfg["categories"] if c.get("active", True)]
+    names += [n for n in {r["category"] for r in allcur} if n not in names]
+    for n in names:
+        yd, rd = cat_rule(cfg, n)
+        cur_n = [r for r in allcur if r["category"] == n]
+        d = {"name": n, "yellow_days": yd, "retention_days": rd, "labels": len(cur_n),
+             "qty": sum(r["qty"] or 0 for r in cur_n), "green": 0, "yellow": 0, "red": 0}
+        for r in cur_n:
+            d[r["level"]] = d.get(r["level"], 0) + (r["qty"] or 0)
+        cats.append(d)
+    sel = (request.args.get("cat") or "").strip()
+    if sel and sel in names:
+        rows = [r for r in rows if r["category"] == sel]
+    else:
+        sel = ""
 
     def start_date(r):
         # 换标签产生的新记录，从换标当天起才算这条记录在库（入库日期沿用原标签）
@@ -766,11 +798,19 @@ def api_overview():
         over = [r for r in stock if enrich(dict(r, status="在库"), cfg, ref)["level"] == "red"]
         return stock, qty, over
 
-    # 客户：按当前和近 12 个月在库量取前 5，其余合并"其他"
+    # 客户：数据不足 3 个月时按天（最近 30 天，从第一件入库起），否则按月（只显示已有月份）
+    starts = [start_date(r) for r in rows if start_date(r)]
+    mode = "day" if len(months) < 3 else "month"
+    if mode == "day":
+        d0 = max(t - dt.timedelta(days=29), min(starts) if starts else t)
+        refs = [d0 + dt.timedelta(days=i) for i in range((t - d0).days + 1)]
+        labels = [f"{d.month}.{d.day:02d}" for d in refs]
+    else:
+        refs = [min(_month_end(y, m), t) for y, m in months]
+        labels = [f"{y % 100:02d}.{m:02d}" for y, m in months]
     cust_total = {}
     snaps = []
-    for y, m in months:
-        ref = min(_month_end(y, m), t)
+    for ref in refs:
         stock, qty, over = snapshot(ref)
         snaps.append((stock, qty, over))
         for r in stock:
@@ -781,14 +821,27 @@ def api_overview():
     has_other = len(cust_total) > len(top)
     if has_other:
         series["其他"] = []
-    for stock, _, _ in snaps:
+    sover = {k: [] for k in series}
+    for stock, _, over in snaps:
         cnt = {k: 0 for k in series}
+        oc = {k: 0 for k in series}
         for r in stock:
             k = r.get("customer") or "未填"
             cnt[k if k in top else "其他"] += r["qty"] or 0
+        for r in over:
+            k = r.get("customer") or "未填"
+            oc[k if k in top else "其他"] += r["qty"] or 0
         for k in series:
             series[k].append(cnt[k])
+            sover[k].append(oc[k])
     over_qty = [sum(r["qty"] or 0 for r in o) for _, _, o in snaps]
+    # 类别别：按设置里的类别顺序（只列有过在库的类别）
+    cat_series = []
+    for n in names:
+        data = [sum(r["qty"] or 0 for r in stock if r["category"] == n) for stock, _, _ in snaps]
+        ov = [sum(r["qty"] or 0 for r in o if r["category"] == n) for _, _, o in snaps]
+        if any(data):
+            cat_series.append({"name": n, "data": data, "over": ov})
 
     # 当前（含延期规则）
     cur = [enrich(r, cfg) for r in rows if r["status"] == "在库"]
@@ -806,6 +859,13 @@ def api_overview():
         if e["level"] == "red":
             prev_red += 1
     pdays = [(prev_ref - to_date(r["in_date"])).days for r in pstock]
+    # 本月入库 / 出库（换标产生的新记录不算入库，换标不算出库）
+    ms = t.replace(day=1)
+    def in_month(v):
+        d = to_date(v)
+        return d is not None and ms <= d <= t
+    in_m = [r for r in rows if not r.get("parent_uid") and in_month(r.get("in_date"))]
+    out_m = [r for r in rows if r["status"] not in ("在库", "已换标") and in_month(r.get("out_date"))]
 
     # 产品别
     prod = {}
@@ -813,7 +873,8 @@ def api_overview():
         k = r.get("part") or "未填"
         d = prod.setdefault(k, {"part": k, "green": 0, "yellow": 0, "red": 0})
         d[r["level"]] += r["qty"] or 0
-    prod = sorted(prod.values(), key=lambda d: -(d["green"] + d["yellow"] + d["red"]))
+    # 问题优先：先按超期件数，再按临期件数，最后按总数
+    prod = sorted(prod.values(), key=lambda d: (-d["red"], -d["yellow"], -(d["green"] + d["yellow"] + d["red"])))
     if len(prod) > 8:
         o = {"part": "其他", "green": 0, "yellow": 0, "red": 0}
         for d in prod[8:]:
@@ -837,6 +898,23 @@ def api_overview():
     if "未上架" in zones:
         zl.append(zones["未上架"])
 
+    # 超期待处理 TOP 5：超期最久的标签
+    top_over = sorted(red, key=lambda r: r.get("days_left") or 0)[:5]
+    top_over = [{"uid": r["uid"], "part": r.get("part") or "", "customer": r.get("customer") or "",
+                 "location": r.get("location") or "", "category": r["category"], "qty": r["qty"] or 0,
+                 "over": -(r.get("days_left") or 0)} for r in top_over]
+    # 容易漏掉的问题：未上架、拆解分析超过 7 天未登记
+    unshelved = [r for r in cur if not r.get("location")]
+    lim = (_now() - dt.timedelta(days=7)).strftime("%Y-%m-%d %H:%M:%S")
+    ana_rows = con.execute("SELECT a.uid, i.category FROM analysis a JOIN items i ON i.uid=a.uid "
+                           "WHERE a.status='待分析' AND a.created_at<?", (lim,)).fetchall()
+    ana_late = [r for r in ana_rows if not sel or (r[1] or dcat) == sel]
+    alerts = []
+    if unshelved:
+        alerts.append({"text": f"未上架 {len(unshelved)} 个标签", "go": "move"})
+    if ana_late:
+        alerts.append({"text": f"拆解分析超过 7 天未登记 {len(ana_late)} 件", "go": "out"})
+
     # 结论
     grp = {}
     for r in red:
@@ -858,9 +936,11 @@ def api_overview():
         parts.append(f"在库 {qty_now} 件")
 
     return jsonify(
-        headline="；".join(parts) + "。",
-        months=[f"{y % 100:02d}.{m:02d}" for y, m in months],
-        customer_series=[{"name": k, "data": v} for k, v in series.items()],
+        headline=(f"【{sel}】" if sel else "") + "；".join(parts) + "。",
+        months=labels, mode=mode, top_over=top_over, alerts=alerts, categories=cats, sel=sel, category_series=cat_series,
+        flow={"in_qty": sum(r["qty"] or 0 for r in in_m), "in_labels": len(in_m),
+              "out_qty": sum(r["qty"] or 0 for r in out_m), "out_labels": len(out_m), "month": t.month},
+        customer_series=[{"name": k, "data": v, "over": sover[k]} for k, v in series.items()],
         overdue_qty=over_qty,
         kpi={"red_labels": len(red), "red_qty": sum(r["qty"] or 0 for r in red), "red_prev": prev_red,
              "yellow_labels": len(yellow), "yellow_qty": sum(r["qty"] or 0 for r in yellow),
@@ -1337,7 +1417,7 @@ def build_mails(con, cfg):
             lines.append(f"{i['location'] or '未上架':<9} {i['uid']:<17} {i.get('category') or '':<8} {i.get('customer') or '':<6} "
                          f"{i.get('vehicle') or '':<11} {i.get('part') or '':<6} {i['qty']:<5} "
                          f"{i['in_date']}  {i['days']:<8}  {i.get('complaint') or ''}")
-        lines += ["", "处理方式：在仓库看板平台【超期处理】页面操作，或联系仓库现场。", "", "—— 售后旧件仓库看板平台"]
+        lines += ["", "处理方式：在仓库看板平台【超期处理】页面操作，或联系仓库现场。", "", f"—— {cfg.get('board_title') or '仓库看板平台'}"]
         th = "".join(f"<th style='border:1px solid #ccc;padding:4px 8px;background:#DCE6F2'>{h}</th>"
                      for h in ["库位", "编号", "类别", "客户", "车型", "部品", "数量", "入库日期", "在库天数", "抱怨内容"])
         trs = "".join("<tr>" + "".join(f"<td style='border:1px solid #ccc;padding:4px 8px'>{v}</td>" for v in [
@@ -1348,7 +1428,7 @@ def build_mails(con, cfg):
                 f"请确认处理（延期需科长批准 / 出库 / 处置）。</p>"
                 f"<table style='border-collapse:collapse;font-size:13px'><tr>{th}</tr>{trs}</table>"
                 f"<p>处理方式：在仓库看板平台【超期处理】页面操作，或联系仓库现场。</p>"
-                f"<p style='color:#666'>—— 售后旧件仓库看板平台</p></div>")
+                f"<p style='color:#666'>—— {htmlmod.escape(cfg.get('board_title') or '仓库看板平台')}</p></div>")
         mails.append({"owner": owner, "to": to, "cc": cc, "count": len(items), "html": html,
                       "subject": f"【旧件超期提醒】{owner} 名下 {len(items)} 件已超保管期 {today():%Y-%m-%d}",
                       "body": "\n".join(lines)})
@@ -1721,7 +1801,7 @@ def api_label_new():
     out = []
     for _ in range(copies):
         uid = new_uid(con)
-        code = "#".join([seg(data["dept"]) or "QA", seg(data["lot"]), seg(data["part"]), str(data["qty"]), uid])
+        code = "#".join([seg(data["dept"]) or seg(load_cfg().get("dept_code")) or "QA", seg(data["lot"]), seg(data["part"]), str(data["qty"]), uid])
         con.execute("INSERT INTO labels(uid,code,data,operator,created_at) VALUES(?,?,?,?,?)",
                     (uid, code, json.dumps(data, ensure_ascii=False), b.get("operator"), now_str()))
         out.append({"uid": uid, "code": code})
@@ -1744,7 +1824,7 @@ def api_label_get(uid):
                 data[k] = it[k]
         code = it.get("raw_code") or ""
         if parse_code(code).get("format") != "v1":
-            code = "#".join([seg(it.get("dept")) or "QA", seg(it.get("lot")), seg(it.get("part")),
+            code = "#".join([seg(it.get("dept")) or seg(load_cfg().get("dept_code")) or "QA", seg(it.get("lot")), seg(it.get("part")),
                              str(it.get("qty") or 1), uid])
     elif lab:
         code = lab["code"]

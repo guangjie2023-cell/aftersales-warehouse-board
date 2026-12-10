@@ -17,6 +17,8 @@
 
 ---
 
+![Home](docs/images/home.png)
+
 ## About
 
 Returned parts from after-sales have to be received, shelved and kept for a set period, then extended, shipped out or scrapped. With paper and Excel, parts get lost, deadlines slip, and nobody knows who moved what.
@@ -32,13 +34,26 @@ This board brings those steps into one page: scan a label to receive a part, and
 | Scan-in | Parses QR labels (`dept#LOT#part#qty#uid`, extensible); a batch can reuse the previous item's details |
 | Bin locations | Zone-rack-level codes (such as `A1-1-3`), shelving, moving, scan-out, batch location labels |
 | Retention | Retention and warning days per category, shown as green, yellow or red; overdue parts can be extended, shipped out, scrapped or transferred |
-| Wall screen | Stock overview, overdue list, breakdowns by customer, vehicle and owner, monthly trends |
+| Wall screen | Problems first: alerts (overdue, unshelved, analysis not recorded), category cards, top-5 overdue list, stock trend bars by category or customer, product and zone overview; click a category card to filter the whole page |
 | Labels | Browser-printed QR labels for 40×60 / 40×80 thermal printers and A4 box labels, with offset calibration and reprint |
 | Analysis | Record teardown results after ship-out (OK or NG, defect, report number) |
 | Overdue emails | One email per owner, manager in CC; sent over SMTP or created as Outlook drafts |
 | Multi-PC | One host plus any number of terminals, synced through a shared folder; terminals queue work offline |
 | Export and log | Excel export; every action logged with who, when and what |
 | Data safety | Data kept apart from the program; daily backups and a backup before each upgrade |
+
+## Make it your own
+
+No code changes needed. Everything is in Settings (设置):
+
+| What | Where |
+|---|---|
+| Board title, subtitle, slogan, logo | Settings → 看板外观 (Appearance). In the slogan, text in 【】 is enlarged and text in {} is enlarged and gold |
+| Which categories you manage (e.g. Class A, Class B, defective, pending inspection) and their retention days | Settings → 类别与保管周期: add, rename or disable categories, each with its own warning and overdue days |
+| Department code and name written into QR labels | Settings → 看板外观 → 部门代码 / 部门名称 |
+| Zones, racks and levels | 库区管理 (Zones) |
+| Owners, emails and customer-owner mapping | Settings |
+| Overdue emails (SMTP, or Outlook drafts) | Settings → 邮件 (Mail) |
 
 ## Quick start
 
