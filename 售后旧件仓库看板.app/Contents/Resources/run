@@ -1,0 +1,41 @@
+#!/bin/bash
+# 售后旧件仓库看板：在后台启动平台（运行组件已在 lib 文件夹，不需要联网安装）。
+# 由看板窗口程序 Contents/MacOS/board 调用：平台就绪返回 0，失败弹出提示并返回 1。
+export PATH="/Library/Frameworks/Python.framework/Versions/Current/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+export PORT=8765          # 传给 app.py，保证脚本和平台用同一个端口
+alert() { osascript -e "display alert \"售后旧件仓库看板\" message \"$1\""; }
+up() { curl -sf -o /dev/null "http://127.0.0.1:$PORT/api/meta"; }
+DIR="$(cd "$(dirname "$0")/../../.." && pwd -P)"
+# macOS 安全隔离：程序被系统复制到临时目录运行，找不到同文件夹的 app.py
+if [[ "$0" == */AppTranslocation/* ]] || [ ! -f "$DIR/app.py" ]; then
+  alert "第一次使用，请先双击同一文件夹里的「Mac首次使用.command」（如提示无法打开，右键点它选「打开」）。它会解除系统隔离，之后就可以直接双击本程序。"
+  exit 1
+fi
+# 后台在跑的是否就是本文件夹、本版本的平台（旧版没有 /api/ping，算作不同）
+LOCAL_VER=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' "$DIR/app.py")
+me() { local j; j=$(curl -sf "http://127.0.0.1:$PORT/api/ping") || return 1
+       [[ "$j" == *"\"version\":\"$LOCAL_VER\""* && "$j" == *"\"base\":\"$DIR\""* ]]; }
+me && exit 0                      # 同一版本已在后台运行：直接打开
+# 没在运行，或者跑的是旧版本 / 其他文件夹的：启动本文件夹的平台（它会先让旧版本退出）
+cd "$DIR" || exit 1
+# v1.1.6 起数据和程序分开，放在用户目录（app.py 第一次运行时自动把旧的 data 复制过去）；日志也写在那里
+DATA_DIR="${WAREHOUSE_DATA:-$HOME/售后旧件仓库看板数据}"
+mkdir -p "$DATA_DIR"
+if ! command -v python3 >/dev/null 2>&1 || ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then
+  alert "没有找到 Python 3.10 或以上版本。请先从 python.org 下载安装 Mac 版 Python，再打开本程序。"
+  exit 1
+fi
+echo "==== $(date '+%F %T') 启动，Python: $(command -v python3) $(python3 -V 2>&1)" >> "$DATA_DIR/app.log"
+NO_BROWSER=1 nohup python3 app.py >> "$DATA_DIR/app.log" 2>&1 &
+PID=$!
+for i in $(seq 1 40); do
+  me && exit 0
+  kill -0 $PID 2>/dev/null || break
+  sleep 1
+done
+me && exit 0
+LOG=$(tail -n 8 "$DATA_DIR/app.log" | tr '"\\' "'/" | cut -c1-160)
+alert "平台没有启动成功，请把这个窗口截图发给管理员。
+
+$LOG"
+exit 1

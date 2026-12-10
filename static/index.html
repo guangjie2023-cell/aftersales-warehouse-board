@@ -1,0 +1,1278 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>售后仓库管理看板</title>
+<link rel="icon" href="/favicon.ico">
+<script src="/static/chart.umd.min.js"></script>
+<script src="/static/qrcode.js"></script>
+<style>
+:root{
+  --blue:#1F4E9A; --blue-l:#E8EEF8; --text:#222; --sub:#595959; --line:#E3E6EB; --bg:#F6F7F9;
+  --red:#C62828; --red-bg:#FDE4E2; --amber:#9A6700; --amber-bg:#FFF1C2; --green:#2E7D32; --green-bg:#E6F4E7;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Microsoft YaHei UI","Microsoft YaHei","微软雅黑","PingFang SC","Segoe UI",Arial,sans-serif;font-size:14px;color:var(--text);background:var(--bg);-webkit-font-smoothing:antialiased}
+.num,.kpi .v,.pbar .pv{font-family:"Bahnschrift","DIN Alternate","Segoe UI","Microsoft YaHei UI",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.2px}
+header{height:68px;background:#fff;border-bottom:0;display:flex;align-items:center;padding:0 22px;gap:14px;position:sticky;top:0;z-index:5;box-shadow:0 1px 3px rgba(16,24,40,.04)}
+header .logo{height:26px;width:auto;display:block}
+header .vbar{width:1px;height:34px;background:#D9DDE3}
+header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,#173E86 0%,#1F5FD0 45%,#1C9AD6 75%,#E9A40C 100%)}
+header .ttl{display:flex;flex-direction:column;justify-content:center;line-height:1.1;height:54px;padding:0 20px 0 16px;border-radius:8px;background:linear-gradient(100deg,#0B2A5B 0%,#1A4FB0 70%,#1F6FD6 100%);box-shadow:0 3px 10px rgba(15,46,107,.28);position:relative;overflow:hidden}
+header .ttl::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:#E9A40C}
+header h1{font-size:30px;margin:0;font-weight:900;letter-spacing:4px;line-height:1.05;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.25)}
+header .sub{display:flex;align-items:center;gap:10px;margin-top:3px;white-space:nowrap}
+header .sub .en{font-size:10px;font-weight:700;letter-spacing:2px;color:#9CC8F5}
+header #today{font-size:11.5px;color:#D6E4F7;letter-spacing:.5px}
+.slogan{display:flex;align-items:baseline;gap:10px;white-space:nowrap;color:#1A1A1A;user-select:none}
+.slogan .k{font-family:"STXingkai","华文行楷","STKaiti","KaiTi","楷体","Kaiti SC",serif;font-size:27px;line-height:1;font-style:italic}
+.slogan .k.gold{color:#E9A40C}
+.slogan .b{font-size:17px;font-weight:800;letter-spacing:1px}
+.slogan .s{font-size:15px;font-weight:700;margin-left:16px;letter-spacing:1px}
+.slogan .s em{font-style:normal;color:#1C9AD6}
+@media (max-width:1250px){.slogan .s{display:none}}
+@media (max-width:1020px){.slogan{display:none}}
+header .sp{flex:1}
+header .op{display:flex;align-items:center;gap:6px;color:var(--sub)}
+header .op input{width:110px}
+.layout{display:flex;min-height:calc(100vh - 68px)}
+nav{position:relative;width:150px;background:#fff;border-right:1px solid var(--line);padding:12px 0;flex-shrink:0;overflow:hidden;white-space:nowrap;transition:width .35s ease,padding .35s ease,border-color .35s}
+body.navhide nav{width:0;padding-left:0;padding-right:0;border-right-color:transparent}
+#navhot{position:fixed;left:0;top:68px;bottom:0;width:10px;z-index:6;display:none;cursor:pointer}
+#navhot::after{content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);width:4px;height:84px;border-radius:0 4px 4px 0;background:var(--blue);opacity:.55;transition:opacity .2s,width .2s}
+#navhot:hover::after{opacity:1;width:6px}
+body.navhide #navhot{display:block}
+nav a{display:block;padding:10px 20px;color:var(--text);text-decoration:none;cursor:pointer;border-left:3px solid transparent}
+nav a:hover{background:var(--bg)}
+nav .ver{position:absolute;left:20px;bottom:10px;font-size:11px;color:#9aa3ad}
+nav .sync{position:absolute;left:12px;right:12px;bottom:30px;font-size:12px;line-height:1.35;padding:6px 8px;border-radius:6px;cursor:pointer;display:none}
+nav .sync.ok{display:block;background:#EAF5EE;color:#1E7B45} nav .sync.warn{display:block;background:#FFF4E0;color:#9A5B00} nav .sync.err{display:block;background:#FDECEC;color:#B42318}
+nav a.on{color:var(--blue);font-weight:bold;border-left-color:var(--blue);background:var(--blue-l)}
+main{flex:1;padding:20px 24px;min-width:0}
+h2{font-size:20px;margin:0 0 4px}
+.hint{color:var(--sub);margin:0 0 16px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:6px;padding:16px;margin-bottom:16px}
+.panel h3{font-size:15px;margin:0 0 12px}
+input,select,textarea{font:inherit;padding:6px 8px;border:1px solid #C9CED6;border-radius:4px;background:#fff;color:var(--text)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--blue-l);border-color:var(--blue)}
+.scan{font-size:18px;padding:10px 12px;width:100%;max-width:560px;border:2px solid var(--blue)}
+input.scan,input.scanf{-webkit-text-security:none;font-family:Consolas,"Segoe UI",monospace;letter-spacing:.3px}
+input.scan::-ms-reveal,input.scanf::-ms-reveal{display:none}
+button{font:inherit;padding:6px 14px;border:1px solid #C9CED6;background:#fff;border-radius:4px;cursor:pointer;color:var(--text)}
+button:hover{background:var(--bg)}
+button.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+button.pri:hover{background:#183E7C}
+button.sm{padding:3px 9px;font-size:13px}
+button.danger{color:var(--red);border-color:#E6B3B0}
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px 16px}
+.form label{display:flex;flex-direction:column;gap:4px;color:var(--sub);font-size:13px}
+.form label.req span::after{content:" *";color:var(--red)}
+.form label.wide{grid-column:1/-1}
+.form input[readonly]{background:var(--bg)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+table{border-collapse:collapse;width:100%;background:#fff}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{background:#F0F2F5;font-weight:bold;font-size:13px;position:sticky;top:0}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td.wrap{white-space:normal;min-width:120px}
+tbody tr:hover{background:#FAFBFC}
+tbody tr.click{cursor:pointer}
+.tbl{max-height:62vh;overflow:auto;border:1px solid var(--line);border-radius:6px}
+.tag{display:inline-block;padding:1px 7px;border-radius:3px;font-size:12px;font-weight:bold}
+.tag.red{background:var(--red-bg);color:var(--red)} .tag.yellow{background:var(--amber-bg);color:var(--amber)}
+.tag.green{background:var(--green-bg);color:var(--green)} .tag.none{background:#EEE;color:#666}
+.kpis{display:flex;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:6px;padding:12px 16px;min-width:140px}
+.kpi .v{font-size:26px;font-weight:bold;font-variant-numeric:tabular-nums}
+.kpi .n{color:var(--sub);font-size:13px}
+.kpi.main{min-width:200px} .kpi.main .v{font-size:34px}
+.kpi.red .v{color:var(--red)} .kpi.yellow .v{color:var(--amber)}
+.zone{margin-bottom:18px;scroll-margin-top:64px}
+.zone h3{display:flex;gap:14px;align-items:baseline}
+.zone h3 small{font-weight:normal;color:var(--sub);font-size:13px}
+.grid{display:grid;gap:6px}
+.cell{border:1px solid var(--line);border-radius:4px;padding:6px 8px;min-height:58px;background:#fff;cursor:pointer;font-size:12px}
+.cell .c{font-weight:bold;font-size:13px}
+.cell .q{color:var(--sub)}
+.cell.empty{background:#FAFAFA;color:#AAA;cursor:default}
+.cell.green{border-color:#B9DDBB}
+.cell.yellow{background:var(--amber-bg);border-color:#E8C55A}
+.cell.red{background:var(--red-bg);border-color:#E59A95}
+.cell .s{margin-top:2px}
+.cell .s b.r{color:var(--red)} .cell .s b.y{color:var(--amber)}
+.axis{font-size:12px;color:var(--sub);display:flex;align-items:center;justify-content:center}
+.legend{display:flex;gap:14px;color:var(--sub);font-size:13px;align-items:center}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px;border:1px solid #ccc}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.charts .panel{margin:0}
+.cv{position:relative;height:280px}
+.note{color:var(--sub);font-size:12px;margin-top:8px}
+.msg{padding:10px 12px;border-radius:4px;margin:10px 0}
+.lbl{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:10px 0;padding:12px;border:1px solid #C8D3E6;border-radius:6px;background:#FAFBFD}
+.lbl div{display:flex;flex-direction:column} .lbl span{font-size:12px;color:#8C8C8C} .lbl b{font-size:20px;color:#262626;word-break:break-all}
+.lbl .uid b{font-size:14px;font-weight:normal;color:#595959} .lbl .tm b{font-size:16px}
+.ime-warn{display:none;margin-top:6px;color:#8E1B1B;font-weight:bold}
+.msg.ok{background:var(--green-bg);color:#1B5E20} .msg.err{background:var(--red-bg);color:#8E1B1B} .msg.info{background:var(--blue-l);color:#183E7C}
+#toast{position:fixed;right:20px;bottom:20px;padding:10px 16px;border-radius:4px;color:#fff;display:none;z-index:50;max-width:420px}
+.mask{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;z-index:20}
+.modal{position:fixed;top:8vh;left:50%;transform:translateX(-50%);background:#fff;border-radius:6px;padding:20px;width:min(560px,94vw);max-height:84vh;overflow:auto;display:none;z-index:30}
+.modal h3{margin:0 0 14px;font-size:16px}
+.modal .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,96vw);background:#fff;border-left:1px solid var(--line);z-index:21;display:none;overflow:auto;padding:20px}
+.kv{display:grid;grid-template-columns:90px 1fr;gap:6px 10px;margin-bottom:16px}
+.kv div:nth-child(odd){color:var(--sub)}
+.tl{border-left:2px solid var(--line);margin-left:6px;padding-left:14px}
+.tl div{margin-bottom:10px;position:relative}
+.tl div::before{content:"";position:absolute;left:-19px;top:5px;width:8px;height:8px;border-radius:50%;background:var(--blue)}
+.tl .t{color:var(--sub);font-size:12px}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.muted{color:var(--sub)}
+.step{display:flex;gap:16px;margin:12px 0}
+.step div{flex:1;border:1px dashed #C9CED6;border-radius:6px;padding:12px;min-height:70px}
+.step div.ok{border-style:solid;border-color:var(--blue);background:var(--blue-l)}
+.step b{display:block;margin-bottom:4px}
+.headline{font-size:18px;font-weight:bold;color:var(--text);background:#fff;border:1px solid var(--line);padding:14px 16px;border-radius:6px;margin-bottom:16px}
+.kpi .v small{font-size:13px;font-weight:normal;color:var(--sub)}
+.kpi .cmp{display:block;font-size:12px;color:var(--sub);margin-top:4px}
+.kpi .cmp.bad{color:var(--red)} .kpi .cmp.good{color:var(--green)}
+.kpi.main .n{color:var(--red);font-weight:bold}
+.kpis .kpi{flex:1}
+.ov{display:grid;grid-template-columns:3fr 2fr;gap:16px}
+.ov .panel{margin-bottom:16px}
+.pbar{display:grid;grid-template-columns:70px 1fr 40px 60px;align-items:center;gap:8px;margin-bottom:9px}
+.pbar .pn{color:var(--sub);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pbar .pt{display:flex;height:18px;background:#F3F4F6;border-radius:2px;overflow:hidden}
+.pbar .pt i{display:block;height:100%}
+.pbar .pv{text-align:right;font-weight:bold;font-variant-numeric:tabular-nums}
+.pbar .pr{color:var(--red);font-size:12px}
+.zt{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.ztile{border:1px solid var(--line);border-radius:6px;padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:4px}
+.ztile:hover{border-color:var(--blue)}
+.ztile b{font-size:16px} .ztile span{color:var(--sub)}
+.ztile em{font-style:normal;font-weight:bold;margin-right:10px;color:var(--green)} .ztile em.r{color:var(--red)} .ztile em.y{color:var(--amber)}
+.ztile.red{border-color:#E59A95} .ztile.yellow{border-color:#E8C55A}
+@media (max-width:1100px){.ov{grid-template-columns:1fr}}
+/* ---- 管理看板：一屏显示 ---- */
+main.fit{height:calc(100vh - 68px);overflow:hidden;display:flex;flex-direction:column;padding:16px 20px 12px}
+.ovw{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px}
+.ovw .hl{display:flex;align-items:center;gap:12px;background:linear-gradient(90deg,#14336B,#1F4E9A);color:#fff;border-radius:8px;padding:12px 18px;font-size:18px;font-weight:700;letter-spacing:.3px}
+.ovw .hl .dot{width:9px;height:9px;border-radius:50%;background:#FF8A80;box-shadow:0 0 0 4px rgba(255,138,128,.25);flex-shrink:0}
+.ovw .hl .upd{margin-left:auto;font-size:12px;font-weight:normal;opacity:.75;white-space:nowrap}
+.ovw .kpis{margin:0;gap:12px;flex-wrap:nowrap}
+.ovw .kpi{border-radius:8px;padding:10px 16px 10px 18px;position:relative;overflow:hidden;min-width:0}
+.ovw .kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:#C9D3E3}
+.ovw .kpi.red::before{background:var(--red)} .ovw .kpi.yellow::before{background:#E0A100} .ovw .kpi.blue::before{background:var(--blue)}
+.ovw .kpi .n{font-size:13px;color:#5E6673}
+.ovw .kpi .v{font-size:34px;line-height:1.15;font-weight:700;color:#14233C}
+.ovw .kpi.red .v{color:var(--red)} .ovw .kpi.yellow .v{color:#B07A00}
+.ovw .kpi .v small{font-family:"Microsoft YaHei UI","Microsoft YaHei",sans-serif;font-size:13px;margin-left:2px}
+.ovw .kpi .cmp{margin-top:2px}
+.ovb{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:12px}
+.ovw .panel{margin:0;border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;min-height:0}
+.ovw .panel h3{display:flex;align-items:baseline;gap:8px;margin:0 0 8px;font-size:15px;color:#14233C}
+.ovw .panel h3 small{font-weight:normal;font-size:12px;color:#8A919C}
+.ovw .cvf{flex:1;min-height:0;position:relative}
+.ovr{display:flex;flex-direction:column;gap:12px;min-height:0}
+.ovr .pp{flex:1}
+.ovr #o2{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-start}
+.ovw .pbar{margin-bottom:0;height:30px;grid-template-columns:64px 1fr 34px 54px}
+.ovw .pbar .pv{font-size:16px}
+.ovw .pbar.more .pn,.ovw .pbar.more .pv{color:#8A919C}
+.ovw .zt{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
+.ovw .ztile{padding:8px 10px;gap:2px;border-radius:6px}
+.ovw .ztile b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .ovw .ztile span{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ovw .ztile em{margin-right:5px;font-size:11.5px} .ovw .ztile{padding:8px 8px 8px 10px}
+@media (max-height:820px){.ovw .kpi .v{font-size:28px} .ovw .hl{padding:9px 16px;font-size:16px} .ovw{gap:10px} .ovw .kpi{padding:8px 14px 8px 16px} .ovw .pbar{height:26px}}
+/* ---- 分析跟踪 ---- */
+.ast{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:bold;white-space:nowrap}
+.ast.s0{background:#FFF1C2;color:#8A5A00} .ast.s1{background:var(--blue-l);color:#183E7C} .ast.s2{background:var(--green-bg);color:#1B5E20}
+.ares{font-weight:bold;white-space:nowrap} .ares.good{color:var(--green)} .ares.bad{color:var(--red)} .ares.na{color:var(--sub)}
+.anabox{border:1px solid var(--line);border-radius:6px;padding:12px;margin-bottom:16px;background:#FAFBFD}
+.rbtn{display:flex;gap:8px;flex-wrap:wrap} .rbtn label{display:flex;align-items:center;gap:6px;border:1px solid #C9CED6;border-radius:6px;padding:8px 12px;cursor:pointer;background:#fff}
+.rbtn input{width:auto;margin:0} .form .rbtn label{flex-direction:row;align-items:center;gap:8px;font-size:15px;padding:9px 14px} .rbtn label:has(input:checked){border-color:var(--blue);background:var(--blue-l);font-weight:bold}
+/* ---- 标签打印 ---- */
+.lab{width:60mm;height:40mm;background:#fff;color:#000;box-sizing:border-box;overflow:hidden;font-family:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif}
+.lab.p{display:grid;grid-template-columns:1fr 18mm;gap:1.2mm;padding:2.6mm 2.8mm}
+.lab.p table{border-collapse:collapse;width:100%;height:100%;table-layout:fixed}
+.lab.p td{border:.22mm solid #000;padding:0 .7mm;font-size:6.4pt;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:clip}
+.lab.p td.k{width:6.8mm;font-weight:bold;text-align:center;font-size:5.9pt}
+.lab.p td.v{font-weight:bold}
+.lab.p td.big{font-size:8pt}
+.lab.p .r{display:flex;flex-direction:column;align-items:center;justify-content:space-between;min-width:0}
+.lab .qr svg{display:block;width:100%;height:auto}
+.lab.p .qr{width:18mm;height:18mm}
+.lab.p .rm{font-size:6.1pt;font-weight:bold;text-align:center;line-height:1.1;max-height:6.8mm;overflow:hidden;word-break:break-all}
+.lab.p .id{font-family:Consolas,monospace;font-size:4.8pt;letter-spacing:-.1px}
+.lab.test{outline:.2mm solid #000;outline-offset:-1mm}
+.lab.l{display:grid;grid-template-columns:1fr 29mm;align-items:center;padding:2.5mm 3mm;gap:2mm}
+.lab.l .c{font-family:"Bahnschrift","DIN Alternate","Arial Black",sans-serif;font-size:25pt;font-weight:700;line-height:1;text-align:center;letter-spacing:-.5px}
+.lab.l .z{font-size:8pt;text-align:center;margin-top:2mm;color:#222;font-weight:bold}
+.lab.l .qr{width:29mm;height:29mm}
+.lab.big{width:297mm;height:210mm;padding:12mm 14mm;display:grid;grid-template-columns:minmax(0,1fr) 80mm;gap:10mm;font-family:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif}
+.lab.big .L{display:flex;flex-direction:column;justify-content:space-between;min-width:0}
+.lab.big .hd{display:grid;grid-template-columns:30mm minmax(0,1fr);align-items:center;border-bottom:.8mm solid #000;padding:3mm 0}
+.lab.big .hd .k{font-size:24pt;font-weight:bold}
+.lab.big .hd .v{font-weight:900;line-height:1.08;word-break:normal;overflow-wrap:anywhere;overflow:hidden}
+.lab.big .gr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8mm}
+.lab.big .gr div{display:grid;grid-template-columns:26mm minmax(0,1fr);align-items:baseline;padding:3.4mm 0;border-bottom:.3mm solid #999}
+.lab.big .gr .k{font-size:19pt;font-weight:bold;color:#333}
+.lab.big .gr .v{font-size:30pt;font-weight:bold;white-space:nowrap;overflow:hidden}
+.lab.big .gr .w{grid-column:1/-1}
+.lab.big .R{display:flex;flex-direction:column;align-items:center;justify-content:space-between;min-width:0}
+.lab.big .qr{width:80mm;height:80mm}
+.lab.big .rm{font-size:26pt;font-weight:bold;text-align:center;line-height:1.2;word-break:break-all;max-height:56mm;overflow:hidden}
+.lab.big .id{font-family:Consolas,monospace;font-size:13pt}
+.lab.big .cat{font-size:22pt;font-weight:bold;border:.6mm solid #000;border-radius:2mm;padding:1mm 5mm}
+.lprev .zoom .lab.big{zoom:.22}
+.lprev{display:flex;flex-wrap:wrap;gap:10px;padding:14px;background:#EEF0F3;border-radius:6px;min-height:60px}
+.lprev .lab{box-shadow:0 1px 4px rgba(0,0,0,.18)}
+.lprev .zoom{zoom:1.6}
+#print{display:none}
+#mailbar{position:fixed;right:18px;bottom:18px;z-index:50;display:flex;align-items:center;gap:12px;background:#FFF7E6;border:1px solid #F0C36D;border-radius:8px;padding:10px 12px 10px 16px;box-shadow:0 4px 14px rgba(0,0,0,.15);font-size:14px}
+#mailbar a{cursor:pointer;color:#999;font-size:18px;padding:0 4px}
+@media print{
+  body>*:not(#print){display:none!important}
+  body{background:#fff}
+  #print{display:block}
+  #print .sheet{width:210mm;height:297mm;padding:8.5mm 15mm;box-sizing:border-box;display:grid;grid-template-columns:repeat(3,60mm);grid-auto-rows:40mm;page-break-after:always;break-after:page}
+  #print .sheet .lab{outline:.2mm dashed #999;outline-offset:-.1mm}
+  #print .one{page-break-after:always;break-after:page}
+  #print.small .one{width:60mm;height:39.8mm;overflow:hidden}
+  #print.small .one>.lab{transform:translate(var(--dx,0mm),var(--dy,0mm))}
+  #print .one:last-child,#print .sheet:last-child{page-break-after:auto;break-after:auto}
+  .lab{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+@media (max-width:900px){.charts{grid-template-columns:1fr} nav{width:110px} nav a{padding:10px 12px}}
+</style>
+</head>
+<body>
+<header>
+  <img class="logo" id="logo" src="/api/logo" alt="logo">
+  <span class="vbar"></span>
+  <div class="ttl"><h1>售后仓库管理看板</h1><div class="sub"><span class="en">AS WAREHOUSE MANAGEMENT</span><span id="today"></span></div></div>
+  <span class="sp"></span>
+  <div class="slogan"><span class="k">品质</span><span class="b">不是选择而是</span><span class="k gold">生存</span><span class="s">顾客<em>信赖</em>的品质</span></div>
+  <span class="sp"></span>
+  <span class="op">操作人 <input id="operator" placeholder="填写姓名"></span>
+</header>
+<div class="layout">
+<nav id="nav">
+  <a data-p="overview">管理看板</a>
+  <a data-p="board">库位看板</a>
+  <a data-p="in">扫码入库</a>
+  <a data-p="move">上架 / 移库</a>
+  <a data-p="out">扫码出库</a>
+  <a data-p="label">标签打印</a>
+  <a data-p="overdue">超期处理</a>
+  <a data-p="search">搜索 / 导出</a>
+  <a data-p="trend">入库趋势</a>
+  <a data-p="logs">操作日志</a>
+  <a data-p="zones">库区管理</a>
+  <a data-p="settings">设置</a>
+  <span class="sync" id="syncst" onclick="syncInfo()"></span>
+  <span class="ver" id="ver"></span>
+</nav>
+<main id="main"></main>
+</div>
+<div id="toast"></div>
+<div class="mask" id="mask"></div>
+<div class="modal" id="modal"></div>
+<div class="drawer" id="drawer"></div>
+<div id="print"></div>
+<div id="navhot" title="显示菜单"></div>
+
+<script>
+// ============================================================ 通用
+const $ = s => document.querySelector(s);
+const esc = s => (s ?? '').toString().replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const LV = {red:'超期', yellow:'临期', green:'正常', none:'-'};
+const tag = lv => `<span class="tag ${lv}">${LV[lv]||'-'}</span>`;
+let META = {};
+if(window.Chart){ Chart.defaults.font.family='"Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif'; }
+async function api(url, body, method){
+  const opt = body !== undefined ? {method: method||'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)} : {};
+  const r = await fetch(url, opt);
+  const j = await r.json();
+  if (!r.ok){ const e = new Error(j.error || '操作失败'); e.data = j; throw e; }
+  return j;
+}
+function toast(t, ok=true){ const e=$('#toast'); e.textContent=t; e.style.background= ok?'#2E7D32':'#C62828'; e.style.display='block'; clearTimeout(e._t); e._t=setTimeout(()=>e.style.display='none', ok?2500:5000); }
+function op(){ const v=$('#operator').value.trim(); if(!v){ toast('请先在右上角填写操作人', false); $('#operator').focus(); throw new Error('no operator'); } return v; }
+function openModal(html){ $('#modal').style.width=''; $('#modal').innerHTML=html; $('#modal').style.display='block'; $('#mask').style.display='block'; const f=$('#modal input:not([readonly]),#modal select'); f&&f.focus(); }
+function closeAll(){ ['#modal','#mask','#drawer'].forEach(s=>$(s).style.display='none'); }
+$('#mask').onclick = closeAll;
+document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeAll(); });
+$('#operator').value = localStorage.getItem('operator') || '';
+$('#operator').onchange = e => localStorage.setItem('operator', e.target.value.trim());
+$('#today').textContent = new Date().toLocaleDateString('zh-CN', {year:'numeric',month:'long',day:'numeric',weekday:'short'});
+async function loadMeta(){ META = await api('/api/meta'); }
+fetch('/api/ping').then(r=>r.json()).then(d=>{ $('#ver').textContent='v'+d.version; }).catch(()=>{});
+function zn(z, names){ const n=(names||META.zone_names||{})[z]; return `${esc(z)} 区${n?' · '+esc(n):''}`; }
+function dl(id, arr){ return `<datalist id="${id}">${(arr||[]).map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`; }
+// 本地日期 yyyy-mm-dd（toISOString 是 UTC，中国时间早上 8 点前会变成前一天）
+function ymd(d){ d=d||new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function cats(){ return META.cfg?.categories || []; }
+function defCat(){ return META.cfg?.default_category || (cats()[0]||{}).name || ''; }
+function catOpts(sel){ sel = sel || defCat(); const list = cats().filter(c=>c.active!==false || c.name===sel);
+  if(sel && !list.some(c=>c.name===sel)) list.push({name:sel});
+  return list.map(c=>`<option ${c.name===sel?'selected':''}>${esc(c.name)}</option>`).join(''); }
+function catRule(){ return cats().filter(c=>c.active!==false).map(c=>`${esc(c.name)} ${c.yellow_days} 天变黄、${c.retention_days} 天变红`).join('；'); }
+function ownerOpts(sel){ return `<option value="">请选择</option>` + (META.owners||[]).map(o=>`<option ${o.name===sel?'selected':''}>${esc(o.name)}</option>`).join(''); }
+// 扫描框用 password 类型（再用样式显示明文）：Chrome / Edge 在这种框里不启用中文输入法，扫码枪扫出的字母不会被吃掉
+function scanBox(id, ph){ return `<input class="scan" type="password" id="${id}" placeholder="${ph}" autocomplete="off" lang="en" spellcheck="false"><div class="ime-warn" id="${id}_ime">⚠ 当前是中文输入法：扫码枪扫出的字母会被输入法吃掉。请按 Shift 或 Ctrl+空格 切换到英文后再扫。</div>`; }
+// 扫码枪在全角 / 中文输入法状态下会打出全角字符，统一转半角（＃→#、Ｂ－５－１→B-5-1、。→.）
+function cleanCode(v){ return (v||'').normalize('NFKC').replace(/。/g,'.').replace(/[—–]/g,'-').replace(/[\u0000-\u001f\u007f]/g,'').trim(); }
+function onScan(id, fn){ const el=$('#'+id), w=$('#'+id+'_ime'); if(!el) return; el.focus();
+  const ime = on=>{ if(w) w.style.display = on?'block':'none'; };
+  el.addEventListener('compositionstart', ()=>ime(true));
+  el.addEventListener('keydown', async e=>{
+    if(e.isComposing || e.key==='Process'){ ime(true); return; }
+    if(e.key==='Enter'){ const v=cleanCode(el.value); el.value=''; if(v){ ime(false); try{ await fn(v);}catch(ex){ if(ex.data && ex.data.loc_missing) locFix(ex.data, ()=>fn(v)); else if(ex.message!=='no operator') toast(ex.message,false);} } } }); }
+// 扫到还没登记的库位码：一键加入库区管理（没有该区就新增，超出列数、层数就扩大），然后继续刚才的操作
+function locFix(d, retry){
+  const m = d.loc_missing;
+  const what = m.exists ? `把 <b>${esc(m.zone)} 区</b>从 ${m.cur_cols} 列 × ${m.cur_levels} 层扩大到 <b>${m.cols} 列 × ${m.levels} 层</b>`
+                        : `新增 <b>${esc(m.zone)} 区</b>（先按 ${m.cols} 列 × ${m.levels} 层建立，以后扫到更大的列、层会再提示扩大）`;
+  openModal(`<h3>库位 ${esc(m.code)} 还没有登记</h3><p>${esc(d.error)}</p><p>要加入库区管理吗？将${what}，然后继续刚才的操作。</p>
+    <p class="muted">库区名称、列数、层数以后可以在【库区管理】里修改。</p>
+    <div class="acts"><button onclick="closeAll()">取消</button><button class="pri" id="lf_ok">加入库区管理并继续</button></div>`);
+  $('#lf_ok').onclick = async()=>{ try{
+      await api('/api/locations/ensure', {code:m.code, operator:op()}); closeAll(); await loadMeta();
+      toast(m.exists ? `${m.zone} 区已扩大到 ${m.cols} 列 × ${m.levels} 层` : `已新增 ${m.zone} 区`);
+      await retry();
+    }catch(e){ if(e.data && e.data.loc_missing) toast(e.message,false); else if(e.message!=='no operator') toast(e.message,false); } };
+}
+
+// 物品表格
+const COLS = {
+  level:['保管状态', r=>tag(r.level)], location:['库位', r=>esc(r.location||'未上架')], uid:['编号', r=>esc(r.uid)],
+  category:['类别'], customer:['客户'], vehicle:['车型'], part:['部品'], qty:['数量', r=>r.qty, 'num'], complaint:['抱怨内容', null, 'wrap'],
+  in_date:['入库日期'], days:['在库天数', r=>r.days??'', 'num'], due_date:['到期日', r=>esc(r.due_date||'')],
+  oem_owner:['OEM担当'], status:['状态'], out_date:['出库日期'], extended_until:['延期至'], lot:['LOT'], out_reason:['出库原因']
+};
+function itemTable(rows, cols, actions){
+  if(!rows.length) return `<div class="msg info">没有符合条件的记录</div>`;
+  const h = cols.map(c=>`<th class="${COLS[c][2]||''}">${COLS[c][0]}</th>`).join('') + (actions?'<th>操作</th>':'');
+  const b = rows.map(r=>`<tr class="click" data-uid="${esc(r.uid)}">` + cols.map(c=>{ const f=COLS[c][1]; return `<td class="${COLS[c][2]||''}">${f?f(r):esc(r[c])}</td>`; }).join('') + (actions?`<td>${actions(r)}</td>`:'') + '</tr>').join('');
+  return `<div class="tbl"><table><thead><tr>${h}</tr></thead><tbody>${b}</tbody></table></div>`;
+}
+function bindRows(root){ root.querySelectorAll('tr.click').forEach(tr=>tr.addEventListener('click', e=>{ if(e.target.closest('button')) return; showDetail(tr.dataset.uid); })); }
+
+// 详情抽屉
+async function showDetail(uid){
+  const j = await api('/api/items/'+encodeURIComponent(uid));
+  const it = j.item;
+  const kv = [['编号',it.uid],['保管状态',tag(it.level)+(it.level!=='none'?`　在库 ${it.days} 天，到期日 ${it.due_date}`:'')],['状态',it.status],['类别',it.category],['库位',it.location||'未上架'],
+    ['客户',it.customer],['车型',it.vehicle],['部品',it.part],['数量',it.qty],['抱怨内容',it.complaint],['LOT',it.lot],['部门',it.dept],
+    ['生产日期',it.prod_date],['维修日期',it.repair_date],['入库日期',it.in_date],['OEM担当',it.oem_owner],['延期至',it.extended_until],
+    ['出库日期',it.out_date],['出库原因',it.out_reason],['原标签',it.parent_uid],['备注',it.note]].filter(x=>x[1]!==null&&x[1]!==undefined&&x[1]!=='');
+  const logs = j.logs.map(l=>`<div><span class="t">${esc(l.ts)}　${esc(l.operator)}</span><br><b>${esc(l.action)}</b> ${l.loc_from||l.loc_to?`${esc(l.loc_from||'')} → ${esc(l.loc_to||'')}`:''} ${l.uid!==uid?`<span class="muted">（原标签 ${esc(l.uid)}）</span>`:''}<br><span class="muted">${esc(fmtDetail(l.detail))}</span></div>`).join('');
+  $('#drawer').innerHTML = `<div class="row" style="justify-content:space-between"><h3 style="margin:0">旧件详情</h3><button onclick="closeAll()">关闭</button></div><br>
+    <div class="kv">${kv.map(([k,v])=>`<div>${k}</div><div>${k==='保管状态'?v:esc(v)}</div>`).join('')}</div>
+    <div class="row" style="margin-bottom:16px">${it.status==='在库'?`${actBtns(it)}<button class="sm" onclick="editItem('${esc(it.uid)}')">修改信息</button>`:''}<button class="sm" onclick="go('label',{uid:'${esc(it.uid)}'})">补打标签</button><span style="flex:1"></span><button class="sm danger" onclick="doDelete('${esc(it.uid)}')">删除</button></div>
+    ${anaBlock(it, j.analysis)}
+    <h3>操作记录</h3><div class="tl">${logs||'<span class="muted">无</span>'}</div>`;
+  $('#drawer').style.display='block'; $('#mask').style.display='block';
+}
+function fmtDetail(s){ if(!s) return ''; try{ const d=JSON.parse(s); return Object.entries(d).map(([k,v])=> v&&typeof v==='object'&&'前' in v ? `${k}：${v['前']||'空'} → ${v['后']||'空'}`
+    : v&&typeof v==='object' ? `${k}：${Object.entries(v).filter(([a,b])=>b!==null&&b!=='').map(([a,b])=>`${a} ${b}`).join('，')}`
+    : (v===null||v===''?'':`${k}：${v}`)).filter(Boolean).join('；'); }catch(e){ return s; } }
+
+// ============================================================ 操作弹窗（延期 / 出库 / 处置 / 转库 / 修改）
+function actBtns(r){ const u=esc(r.uid); return `<button class="sm" onclick="doExtend('${u}')">延期</button> <button class="sm" onclick="doOut('${u}','出库')">出库</button> <button class="sm danger" onclick="doOut('${u}','处置')">处置</button> <button class="sm" onclick="doMove('${u}')">转库</button>`; }
+async function getIt(uid){ return (await api('/api/items/'+encodeURIComponent(uid))).item; }
+// 删除一件产品（清理测试数据、误登记）。操作日志会保留一条「删除」记录，存有被删的全部信息
+async function doDelete(uid){
+  const it = await getIt(uid);
+  openModal(`<h3>删除这条记录？</h3>
+    <p>编号 <b>${esc(it.uid)}</b>　状态 ${esc(it.status)}<br>${esc(it.customer||'')} ${esc(it.vehicle||'')} ${esc(it.part||'')} × ${it.qty}　库位 ${esc(it.location||'未上架')}</p>
+    <div class="form"><label class="wide"><span>删除原因</span><input id="d_reason" value="测试数据" maxlength="50"></label></div>
+    <p class="muted" style="margin-top:10px">删除后从库存、统计和搜索里消失，拆解分析记录一起删除。操作日志会保留一条「删除」记录，里面存有这条记录的全部信息。</p>
+    <div class="acts"><button onclick="closeAll()">取消</button><button class="pri danger" id="d_ok" style="background:var(--red);border-color:var(--red);color:#fff">确认删除</button></div>`);
+  $('#d_reason').select();
+  $('#d_ok').onclick = async()=>{ try{
+      await api('/api/items/'+encodeURIComponent(uid), {operator:op(), reason:$('#d_reason').value.trim()}, 'DELETE');
+      closeAll(); toast(`已删除 ${uid}`); loadMeta();
+      if(CUR==='search' && window.SEARCH_RUN) SEARCH_RUN(); else if(typeof refresh==='function' && CUR==='move') refresh();
+    }catch(e){ if(e.message!=='no operator') toast(e.message,false); } };
+}
+function itHead(it){ return `<p class="muted">${esc(it.uid)}　${esc(it.customer||'')} ${esc(it.vehicle||'')} ${esc(it.part||'')} × ${it.qty}　库位 ${esc(it.location||'未上架')}　在库 ${it.days} 天 ${tag(it.level)}</p>`; }
+async function doExtend(uid){
+  const it = await getIt(uid);
+  const d = new Date(); d.setDate(d.getDate()+15);
+  const mgr = [...new Set((META.owners||[]).map(o=>o.manager).filter(Boolean))];
+  openModal(`<h3>延期保管</h3>${itHead(it)}<div class="form">
+    <label class="req"><span>延期至</span><input type="date" id="m_until" value="${ymd(d)}"></label>
+    <label class="req"><span>批准科长</span><input id="m_appr" list="dl_mgr">${dl('dl_mgr',mgr)}</label>
+    <label class="wide req"><span>延期原因</span><input id="m_reason" placeholder="例：等待客户判定责任"></label></div>
+    <div class="acts"><button onclick="closeAll()">取消</button><button class="pri" id="m_ok">确认延期</button></div>`);
+  $('#m_ok').onclick = async()=>{ try{ if(!$('#m_reason').value.trim()) throw new Error('请填写延期原因');
+    await api(`/api/items/${encodeURIComponent(uid)}/extend`, {until:$('#m_until').value, approver:$('#m_appr').value.trim(), reason:$('#m_reason').value.trim(), operator:op()});
+    closeAll(); toast('已延期'); refresh(); }catch(e){ if(e.message!=='no operator') toast(e.message,false);} };
+}
+async function doOut(uid, kind){
+  const it = await getIt(uid);
+  openModal(`<h3>${kind}</h3>${itHead(it)}<div class="form">
+    <label class="req"><span>${kind}数量（共 ${it.qty}）</span><input type="number" id="m_qty" min="1" max="${it.qty}" value="${it.qty}"></label>
+    </div><div style="margin:12px 0 6px;font-weight:bold">去向</div><div class="rbtn">${OUT_GO.map(x=>`<label><input type="radio" name="m_go" value="${x.r}" ${(kind==='处置'?x.r==='报废':x.r==='拆解分析')?'checked':''} onchange="$('#m_other').style.display=this.value==='其他'?'block':'none'">${x.r}</label>`).join('')}</div>
+    <input id="m_other" placeholder="请描述去向" style="display:none;margin-top:8px;width:100%">
+    <div class="msg info">取走一部分时：剩余的件需要在 APP 重新打印标签，打好后扫新标签关联，保管天数连续计算。</div>
+    <div class="acts"><button onclick="closeAll()">取消</button><button class="pri" id="m_ok">确认${kind}</button></div>`);
+  $('#m_ok').onclick = async()=>{ try{ const sel=(document.querySelector('input[name=m_go]:checked')||{}).value; if(!sel) throw new Error('请选择去向'); const reason=goReason(sel, $('#m_other').value); kind=outKind(sel);
+    const r = await api(`/api/items/${encodeURIComponent(uid)}/out`, {qty:+$('#m_qty').value, reason, kind, operator:op()});
+    if(r.partial) relabelModal(uid, r.remain); else { closeAll(); toast(`已${kind}${r.tracked?'，已进入「扫码出库 → 分析跟踪」待分析':''}`); refresh(); }
+  }catch(e){ if(e.message!=='no operator') toast(e.message,false);} };
+}
+function relabelModal(uid, remain){
+  openModal(`<h3>扫新标签</h3><div class="msg ok">已取走，原标签剩余 <b>${remain}</b> 件。</div>
+    <p>请在 APP 重新打印数量为 <b>${remain}</b> 的标签，贴好后扫描新标签：</p>${scanBox('m_new','扫描新标签')}
+    <p class="note">现在没打好也可以先关闭，之后在【扫码入库】扫新标签时选择"部分出库后重打"关联。</p>
+    <div class="acts"><button onclick="closeAll();refresh()">稍后再扫</button></div>`);
+  onScan('m_new', async code=>{ const r = await api(`/api/items/${encodeURIComponent(uid)}/relabel`, {new_code:code, operator:op()}); closeAll(); toast('新标签已关联：'+r.item.uid); refresh(); });
+}
+async function doMove(uid){
+  const it = await getIt(uid);
+  openModal(`<h3>转库</h3>${itHead(it)}<p>扫描目标库位码（或手工输入，如 A1-1-3）：</p>${scanBox('m_loc','扫描库位码')}
+    <div class="form" style="margin-top:12px"><label class="wide"><span>转库原因（可选）</span><input id="m_reason" placeholder="例：转入 2 号争议库"></label></div>
+    <div class="acts"><button onclick="closeAll()">取消</button></div>`);
+  onScan('m_loc', async loc=>{ await api(`/api/items/${encodeURIComponent(uid)}/move`, {location:loc, reason:$('#m_reason').value.trim(), operator:op()}); closeAll(); toast('已转到 '+loc.toUpperCase()); refresh(); });
+}
+async function editItem(uid){
+  const it = await getIt(uid);
+  const F = [['customer','客户','text','dl_c'],['vehicle','车型','text','dl_v'],['part','部品','text'],['lot','LOT','text'],['complaint','抱怨内容','text','dl_p'],
+    ['prod_date','生产日期','date'],['repair_date','维修日期','date'],['in_date','入库日期','date'],['note','备注','text']];
+  openModal(`<h3>修改信息</h3><p class="muted">${esc(uid)}　修改会记入操作日志（改前 → 改后）</p><div class="form">
+    ${F.map(([k,n,t,l])=>`<label class="${k==='complaint'||k==='note'?'wide':''}"><span>${n}</span><input type="${t}" id="e_${k}" value="${esc(it[k]||'')}" ${l?`list="${l}"`:''}></label>`).join('')}
+    <label><span>OEM担当</span><select id="e_oem_owner">${ownerOpts(it.oem_owner)}</select></label>
+    <label><span>类别（决定保管周期）</span><select id="e_category">${catOpts(it.category)}</select></label></div>
+    ${dl('dl_c',META.customers)}${dl('dl_v',META.vehicles)}${dl('dl_p',META.complaints)}
+    <div class="acts"><button onclick="closeAll()">取消</button><button class="pri" id="m_ok">保存</button></div>`);
+  $('#m_ok').onclick = async()=>{ try{ const b={operator:op()}; F.forEach(([k])=>b[k]=$('#e_'+k).value.trim()); b.oem_owner=$('#e_oem_owner').value; b.category=$('#e_category').value;
+    await api('/api/items/'+encodeURIComponent(uid), b, 'PUT'); closeAll(); toast('已保存'); refresh(); }catch(e){ if(e.message!=='no operator') toast(e.message,false);} };
+}
+
+// ============================================================ 页面：管理看板（首页）
+let CH = [];
+const P = {};
+P.overview = async el=>{
+  const o = await api('/api/overview'); const k = o.kpi;
+  CH.forEach(c=>c.destroy()); CH=[];
+  const diff = (now, prev, unit='', lowerBetter=true)=>{ if(prev===null||prev===undefined) return ''; const d=Math.round((now-prev)*10)/10; if(!d) return `<span class="cmp">与上月末持平</span>`;
+    const bad = lowerBetter ? d>0 : d<0; return `<span class="cmp ${bad?'bad':'good'}">${d>0?'▲':'▼'} ${Math.abs(d)}${unit}　上月末 ${prev}${unit}</span>`; };
+  el.innerHTML = `<div class="ovw">
+  <div class="hl"><span class="dot"></span><span>${esc(o.headline)}</span><span class="upd">更新 ${esc(String(o.updated).slice(5,16))} · 每 5 分钟刷新</span></div>
+  <div class="kpis">
+    <div class="kpi main red" onclick="OD_TAB='red';go('overdue')" style="cursor:pointer"><div class="n">超期待确认</div><div class="v">${k.red_labels}<small> 个标签 / ${k.red_qty} 件</small></div>${diff(k.red_labels,k.red_prev,' 个')}</div>
+    <div class="kpi yellow" onclick="OD_TAB='yellow';go('overdue')" style="cursor:pointer"><div class="n">临期（即将到保管期限）</div><div class="v">${k.yellow_labels}<small> 个标签 / ${k.yellow_qty} 件</small></div><span class="cmp">点击查看明细</span></div>
+    <div class="kpi blue"><div class="n">在库件数</div><div class="v">${k.qty}<small> 件 / ${k.labels} 个标签</small></div>${diff(k.qty,k.qty_prev,' 件')}</div>
+    <div class="kpi blue"><div class="n">平均在库天数</div><div class="v">${k.avg_days}<small> 天</small></div>${diff(k.avg_days,k.avg_days_prev,' 天')}</div>
+  </div>
+  <div class="ovb">
+    <div class="panel"><h3>客户别月末在库件数 <small>${esc(o.months[0])} 起 · 滚动显示 12 个月 · 红色虚线为其中已超保管期的件数</small></h3><div class="cvf"><canvas id="o1"></canvas></div></div>
+    <div class="ovr">
+      <div class="panel pp"><h3>产品别保管数量 <small>当前在库 · 单位：件</small></h3><div id="o2"></div>
+        <div class="legend" style="margin-top:6px"><span><i style="background:#5B8BD9;border:0"></i>正常</span><span><i style="background:#E0A100;border:0"></i>临期</span><span><i style="background:#C62828;border:0"></i>超期</span></div></div>
+      <div class="panel"><h3>库区概况 <small>点击进入库位看板</small></h3><div class="zt" style="grid-template-columns:repeat(${Math.min(Math.max(o.zones.length,1),4)},minmax(0,1fr))">
+        ${o.zones.map(z=>`<div class="ztile ${z.red?'red':z.yellow?'yellow':''}" onclick="goZone('${esc(z.zone)}')"><b>${z.zone==='未上架'?'未上架':zn(z.zone,{[z.zone]:z.name})}</b><span><span class="num">${z.qty}</span> 件 · ${z.labels} 签</span>
+          <span>${z.red?`<em class="r">超期 ${z.red}</em>`:''}${z.yellow?`<em class="y">临期 ${z.yellow}</em>`:''}${!z.red&&!z.yellow?'<em>正常</em>':''}</span></div>`).join('') || '<div class="muted" style="grid-column:1/-1">还没有库区。请到【库区管理】按现场录入，再到【标签打印】打印库位标签。</div>'}</div></div>
+    </div>
+  </div></div>`;
+  const CP = ['#1F4E9A','#5B8BD9','#2A9D8F','#A9C1EA','#7F8C9A','#C9CED6'];
+  const ds = o.customer_series.map((s,i)=>({label:s.name, data:s.data, borderColor: s.name==='其他'?'#B0B6BF':CP[i], backgroundColor: s.name==='其他'?'#B0B6BF':CP[i], borderWidth: i===0?3:2, pointRadius:2.5, pointHoverRadius:5, tension:.25}));
+  ds.push({label:'超期件数', data:o.overdue_qty, borderColor:'#C62828', backgroundColor:'#C62828', borderDash:[6,4], borderWidth:2, pointRadius:2.5, tension:.25});
+  CH.push(new Chart($('#o1'), {type:'line', data:{labels:padMonths(o.months), datasets:ds}, options:{responsive:true, maintainAspectRatio:false, interaction:{mode:'index', intersect:false},
+    plugins:{legend:{position:'bottom', labels:{boxWidth:12, boxHeight:12, padding:14, color:'#333', font:{size:13}}}}, scales:{x:{grid:{display:false}, ticks:{color:'#5E6673', font:{size:12}}}, y:{beginAtZero:true, grid:{color:'#EEF0F3'}, border:{display:false}, ticks:{color:'#5E6673', precision:0, font:{size:12}}, title:{display:true, text:'件', color:'#8A919C'}}}}}));
+  // 产品条：按面板剩余高度决定显示几行，放不下的合并成"其他"
+  const box = $('#o2'), rowH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ph')) || (innerHeight<=820?26:30);
+  const fit = Math.max(3, Math.floor(box.clientHeight / rowH));
+  let rows = o.products.slice();
+  if(rows.length > fit){ const rest = rows.splice(fit-1); rows.push({part:`其他 ${rest.length} 种`, more:true,
+    green:rest.reduce((a,p)=>a+p.green,0), yellow:rest.reduce((a,p)=>a+p.yellow,0), red:rest.reduce((a,p)=>a+p.red,0)}); }
+  const max = Math.max(1, ...rows.filter(p=>!p.more).map(p=>p.green+p.yellow+p.red));
+  box.innerHTML = rows.map(p=>{ const t=p.green+p.yellow+p.red; const sc = p.more ? Math.min(1, max/t) : 1; const w=v=>v/max*100*sc;
+    return `<div class="pbar ${p.more?'more':''}"><span class="pn" title="${esc(p.part)}">${esc(p.part)}</span><div class="pt"><i style="width:${w(p.green)}%;background:#5B8BD9"></i><i style="width:${w(p.yellow)}%;background:#E0A100"></i><i style="width:${w(p.red)}%;background:#C62828"></i></div>
+      <span class="pv">${t}</span><span class="pr">${p.red?`超期 ${p.red}`:''}</span></div>`; }).join('') || '<div class="msg info">当前没有在库件</div>';
+};
+// 月度图横轴补满 12 格：未到的月份留空，随使用逐月往右画（'26.12' → 26.12～27.11）
+function padMonths(labels){ const out=labels.slice(); while(out.length && out.length<12){ let [y,m]=out[out.length-1].split('.').map(Number); m++; if(m>12){m=1;y=(y+1)%100;} out.push(`${String(y).padStart(2,'0')}.${String(m).padStart(2,'0')}`); } return out; }
+function goZone(z){ go('board').then(()=>{ const e=document.getElementById('zone_'+z); if(e) e.scrollIntoView({behavior:'smooth'}); }); }
+
+// ============================================================ 页面：库位看板
+P.board = async el=>{
+  const [b, t] = await Promise.all([api('/api/board'), api('/api/trend')]);
+  const k = t.kpi;
+  el.innerHTML = `<h2>库位看板</h2><p class="hint">按类别计算保管期：${catRule()}（已延期的按延期日期计算）。点击库位看明细。每分钟自动刷新。</p>
+  <div class="kpis">
+    <div class="kpi main red"><div class="v">${k.red}</div><div class="n">超期待确认（标签数）</div></div>
+    <div class="kpi yellow"><div class="v">${k.yellow}</div><div class="n">临期（即将到期）</div></div>
+    <div class="kpi"><div class="v">${k.labels}</div><div class="n">在库标签数</div></div>
+    <div class="kpi"><div class="v">${k.qty}</div><div class="n">在库件数</div></div>
+    <div class="kpi"><div class="v">${k.avg_days}</div><div class="n">平均在库天数</div></div>
+  </div>
+  <div class="legend" style="margin-bottom:12px"><span><i style="background:var(--red-bg);border-color:#E59A95"></i>有超期件</span><span><i style="background:var(--amber-bg);border-color:#E8C55A"></i>有临期件</span><span><i style="background:#fff;border-color:#B9DDBB"></i>均正常</span><span><i style="background:#FAFAFA"></i>空库位</span>
+  ${b.unplaced.labels?`<span style="margin-left:12px">未上架：<a href="#" onclick="go('search',{q:'',unplaced:1});return false">${b.unplaced.labels} 个标签</a></span>`:''}</div>
+  ${b.zones.map(zoneHtml).join('')}`;
+  el.querySelectorAll('.cell[data-loc]').forEach(c=>c.onclick=()=>showLoc(c.dataset.loc));
+};
+function zoneHtml(z){
+  const cols = Math.max(z.cols||0, ...z.locations.map(l=>+l.code.split('-')[1]||0));
+  const lays = Math.max(z.levels||0, ...z.locations.map(l=>+l.code.split('-')[2]||0));
+  const map = Object.fromEntries(z.locations.map(l=>[l.code,l]));
+  let h = `<div class="grid" style="grid-template-columns:44px repeat(${cols},minmax(86px,1fr))"><div></div>`;
+  for(let c=1;c<=cols;c++) h += `<div class="axis">第 ${c} 列</div>`;
+  for(let l=lays;l>=1;l--){
+    h += `<div class="axis">${l} 层</div>`;
+    for(let c=1;c<=cols;c++){
+      const code=`${z.zone}-${c}-${l}`, x=map[code];
+      if(!x || !x.labels){ h += `<div class="cell empty"><div class="c">${code}</div><div>空</div></div>`; continue; }
+      const cls = x.red?'red':x.yellow?'yellow':'green';
+      h += `<div class="cell ${cls}" data-loc="${code}"><div class="c">${code}</div><div class="q">${x.labels} 标签 / ${x.qty} 件</div>
+        <div class="s">${x.red?`<b class="r">超期 ${x.red}</b> `:''}${x.yellow?`<b class="y">临期 ${x.yellow}</b>`:''}${!x.red&&!x.yellow?'<span class="muted">正常</span>':''}</div></div>`;
+    }
+  }
+  return `<div class="panel zone" id="zone_${z.zone}"><h3>${zn(z.zone,{[z.zone]:z.name})} <small>${cols} 列 × ${lays} 层　</small><small>${z.labels} 标签 / ${z.qty} 件</small>${z.red?`<small style="color:var(--red);font-weight:bold">超期 ${z.red}</small>`:''}${z.yellow?`<small style="color:var(--amber);font-weight:bold">临期 ${z.yellow}</small>`:''}</h3>${h}</div></div>`;
+}
+async function showLoc(loc){
+  const j = await api('/api/items?location='+encodeURIComponent(loc));
+  $('#drawer').innerHTML = `<div class="row" style="justify-content:space-between"><h3 style="margin:0">库位 ${loc}</h3><button onclick="closeAll()">关闭</button></div><br>
+    ${itemTable(j.items, ['level','uid','customer','vehicle','part','qty','days','oem_owner'])}`;
+  $('#drawer').style.display='block'; $('#mask').style.display='block'; bindRows($('#drawer'));
+}
+
+// ============================================================ 页面：扫码入库
+let LAST = JSON.parse(localStorage.getItem('last_fill')||'{}');
+P.in = async el=>{
+  el.innerHTML = `<h2>扫码入库</h2><p class="hint">① 扫产品标签 → ② 补录缺少的信息 → ③ 在扫描框里<b>直接扫库位码</b>，自动保存并上架（暂不上架就在扫描框按回车保存）。</p>
+    <div class="panel">${scanBox('s_in','扫描产品标签 / 库位码')}<div id="in_res"></div></div>`;
+  IN_LAST = null;
+  // 先注册：扫描框为空时按回车 = 保存（必须在 onScan 清空输入之前判断）
+  $('#s_in').addEventListener('keydown', e=>{ if(e.key==='Enter' && !$('#s_in').value.trim() && $('#f_save')) saveIn(); });
+  onScan('s_in', scanIn);
+};
+async function scanIn(code){
+  const r = await api('/api/scan', {code});
+  const box = $('#in_res');
+  if(r.type==='location') return inLoc(r.code);
+  if(r.item){ const it=r.item; IN_LAST = it.status==='在库' ? it : null;
+    box.innerHTML = `<div class="msg info">该标签已登记（${esc(it.status)}）。${itHead(it)}${it.status==='在库'?'<b>要上架或移库，直接扫库位码即可。</b>':''}</div><div class="row"><button onclick="showDetail('${esc(it.uid)}')">查看详情</button>${it.status==='在库'?actBtns(it):''}</div>`; $('#s_in').focus(); return; }
+  const p = r.parsed;
+  const v = (k, d='') => esc(p[k] ?? d);
+  if(r.loc_like){
+    box.innerHTML = `<div class="msg err"><b>这是库位码，不是产品标签</b>：<code>${esc(r.code||code)}</code><br>
+      库位码格式应为 区-列-层，如 A1-1-3，这个码不完整，请重扫或检查库位标签。库位码不能作为产品入库。</div>`;
+    beepIn(false); $('#s_in').focus(); return;
+  }
+  if(r.format!=='v1' && !SCAN_FORCE){
+    box.innerHTML = `<div class="msg err"><b>没有识别出标准产品标签</b>（标准格式应为 部门#LOT#部品#数量#编号，例如 QA#26.12.31#E/B#6#2612…）。<br>
+      扫到的内容：<code>${esc(r.code||code)}</code><br>
+      ${r.suspect?'看起来只剩数字，<b>多半是扫码枪处于中文输入法，字母和 # 被吃掉了</b>。请切换到英文输入法后重新扫描。':'请确认扫的是产品标签上的二维码。'}</div>
+      <div class="row"><button onclick="SCAN_FORCE=true;scanIn(${esc(JSON.stringify(code))}).catch(e=>toast(e.message,false)).finally(()=>SCAN_FORCE=false)">确认无误，仍按非标准标签登记</button></div>`;
+    beepIn(false); $('#s_in').focus(); return;
+  }
+  beepIn(true);
+  box.innerHTML = `${r.format==='v1'?`<div class="msg ok">新标签，二维码已读出以下信息：</div>
+  <div class="lbl"><div><span>部门</span><b>${v('dept')}${p.dept_name?`（${esc(p.dept_name)}）`:''}</b></div>
+    <div><span>部品</span><b>${v('part')}</b></div><div><span>数量</span><b>${v('qty')}</b></div><div><span>LOT</span><b>${v('lot')}</b></div>
+    <div class="tm"><span>标签打印时间</span><b>${esc(p.label_time||p.label_date||'—')}</b></div><div class="uid"><span>唯一编号</span><b>${v('uid')}</b></div></div>
+  ${r.printed?'<div class="msg ok">这是本平台打印的标签，打印时填写的客户、车型等信息已自动带出。</div>':'<div class="msg info">标签上的<b>客户、车种、人名</b>等不在二维码里，请在下面补录；同一批可点「沿用上一件的补录信息」。</div>'}`
+  :`<div class="msg info">非标准格式标签，整串作为编号，请补全下面的信息。</div>`}
+  <div class="form">
+    <label><span>唯一编号</span><input id="f_uid" value="${v('uid')}" readonly></label>
+    <label><span>部门</span><input id="f_dept" value="${v('dept')}"></label>
+    <label><span>LOT</span><input id="f_lot" value="${v('lot')}"></label>
+    <label class="req"><span>部品</span><input id="f_part" value="${v('part')}" list="dl_pt"></label>
+    <label class="req"><span>数量</span><input id="f_qty" type="number" min="1" value="${v('qty',1)}"></label>
+    <label class="req"><span>客户</span><input id="f_customer" value="${v('customer')}" list="dl_c"></label>
+    <label class="req"><span>车型</span><input id="f_vehicle" value="${v('vehicle')}" list="dl_v"></label>
+    <label class="req"><span>OEM担当</span><select id="f_oem_owner">${ownerOpts(p.oem_owner)}</select></label>
+    <label class="req"><span>类别（决定保管周期）</span><select id="f_category">${catOpts(p.category)}</select></label>
+    <label class="wide req"><span>抱怨内容</span><input id="f_complaint" value="${v('complaint')}" list="dl_p"></label>
+    <label><span>生产日期</span><input id="f_prod_date" type="date" value="${v('prod_date')}"></label>
+    <label><span>维修日期</span><input id="f_repair_date" type="date" value="${v('repair_date')}"></label>
+    <label class="req"><span>入库日期</span><input id="f_in_date" type="date" value="${ymd()}"></label>
+    <label><span>库位（扫库位码）</span><input id="f_location" class="scanf" type="password" autocomplete="off" placeholder="如 A1-1-3，可稍后上架"></label>
+    <label class="wide"><span>备注</span><input id="f_note" value="${esc([p.remark, p.person?'贴标人 '+p.person:''].filter(Boolean).join('；'))}"></label>
+  </div>${dl('dl_c',META.customers)}${dl('dl_v',META.vehicles)}${dl('dl_p',META.complaints)}${dl('dl_pt',META.parts)}
+  <div class="row" style="margin-top:14px"><button class="pri" id="f_save">保存入库</button><button id="f_last">沿用上一件的补录信息</button>
+    <span class="sp" style="flex:1"></span><button id="f_rel">这是部分出库后重打的标签</button></div>
+  <input type="hidden" id="f_raw" value="${esc(code)}">`;
+  $('#f_customer').onchange = ()=>{ const o=META.customer_owner[$('#f_customer').value.trim()]; if(o) $('#f_oem_owner').value=o; };
+  $('#f_last').onclick = ()=>{ ['customer','vehicle','complaint','prod_date','repair_date'].forEach(k=>{ if(LAST[k]) $('#f_'+k).value=LAST[k]; }); if(LAST.oem_owner) $('#f_oem_owner').value=LAST.oem_owner; };
+  $('#f_location').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); $('#f_save').click(); } });
+  $('#f_save').onclick = saveIn;
+  $('#f_rel').onclick = ()=>{ openModal(`<h3>关联原标签</h3><p>请扫描<b>原来的旧标签</b>（部分出库前的那张）：</p>${scanBox('m_old','扫描原标签')}<div class="acts"><button onclick="closeAll()">取消</button></div>`);
+    onScan('m_old', async old=>{ const o = parse0(old); const rr = await api(`/api/items/${encodeURIComponent(o)}/relabel`, {new_code:$('#f_raw').value, operator:op()}); closeAll(); toast('已关联原标签，保管天数连续计算'); $('#in_res').innerHTML=`<div class="msg ok">已关联：${esc(rr.item.uid)}（原标签 ${esc(o)}）</div>`; $('#s_in').focus(); }); };
+  const miss = inMissing();
+  if(!miss.length){ $('#s_in').focus(); toast('信息已齐全，请扫库位码上架（或在扫描框按回车直接保存）'); }
+  else $('#f_'+miss[0][0]).focus();
+}
+let IN_LAST = null;
+function inMissing(){ return [['part','部品'],['customer','客户'],['vehicle','车型'],['oem_owner','OEM担当'],['complaint','抱怨内容']].filter(([k])=>!($('#f_'+k)?.value||'').trim()); }
+// 入库页扫到库位码：有待保存的新标签 → 填入库位并保存；刚扫过的在库标签 → 直接上架 / 移库
+async function inLoc(code){
+  if($('#f_save')){
+    $('#f_location').value = code;
+    const miss = inMissing();
+    if(miss.length){ toast(`库位 ${code} 已填入，请先补全：${miss.map(x=>x[1]).join('、')}，再点保存`, false); $('#f_'+miss[0][0]).focus(); return; }
+    return saveIn();
+  }
+  if(IN_LAST){
+    const it = IN_LAST, r = await api(`/api/items/${encodeURIComponent(it.uid)}/move`, {location:code, operator:op()});
+    $('#in_res').innerHTML = `<div class="msg ok">已上架：${esc(it.uid)}　${esc(it.customer||'')} ${esc(it.vehicle||'')} ${esc(it.part||'')} × ${it.qty}　${esc(it.location||'未上架')} → <b>${esc(code)}</b></div>`;
+    IN_LAST = null; toast(r.msg || `已上架到 ${code}`); $('#s_in').focus(); return;
+  }
+  $('#in_res').innerHTML = `<div class="msg err">扫到的是库位码 ${esc(code)}。请先扫产品标签，再扫库位码。</div>`;
+}
+let SCAN_FORCE = false;
+function beepIn(ok){ try{ typeof beep==='function' && beep(ok); }catch(e){} }
+function parse0(code){ const s=code.split('#'); return s.length>=5 ? s[4].trim() : code.trim(); }
+async function saveIn(){
+  try{
+    const b = {operator: op(), raw_code: $('#f_raw').value};
+    ['uid','dept','lot','part','qty','customer','vehicle','complaint','prod_date','repair_date','in_date','location','note','oem_owner','category'].forEach(k=>b[k]=$('#f_'+k).value.trim());
+    b.location = cleanCode(b.location);
+    const miss = inMissing().map(x=>x[1]);
+    if(miss.length) throw new Error('请填写：'+miss.join('、'));
+    const r = await api('/api/items', b);
+    LAST = {customer:b.customer, vehicle:b.vehicle, complaint:b.complaint, prod_date:b.prod_date, repair_date:b.repair_date, oem_owner:b.oem_owner};
+    localStorage.setItem('last_fill', JSON.stringify(LAST));
+    $('#in_res').innerHTML = `<div class="msg ok">入库成功：${esc(r.item.uid)}　【${esc(r.item.category||'')}】${esc(b.customer)} ${esc(b.vehicle)} ${esc(b.part)} × ${b.qty}　${b.location?'已上架 '+esc(b.location.toUpperCase()):'<b>未上架</b>，请到【上架 / 移库】扫码上架'}</div>`;
+    IN_LAST = b.location ? null : r.item;
+    loadMeta(); $('#s_in').focus();
+  }catch(e){ if(e.message!=='no operator') toast(e.message,false); }
+}
+
+// ============================================================ 页面：上架 / 移库
+P.move = async el=>{
+  el.innerHTML = `<h2>上架 / 移库</h2><p class="hint">两种扫法都可以：先扫产品再扫库位；或先扫库位，再连续扫多件产品（适合一次上架一批）。</p>
+  <div class="panel">${scanBox('s_mv','扫产品标签或库位码')}
+    <div class="step"><div id="st_loc"><b>目标库位</b><span class="muted">未选择</span></div><div id="st_it"><b>待上架产品</b><span class="muted">未扫描</span></div></div>
+    <div class="row"><button onclick="mvReset()">清除目标库位</button></div></div>
+  <div class="panel"><h3>本次已操作</h3><div id="mv_log" class="muted">暂无</div></div>`;
+  window.MV = {loc:null, item:null, done:[]};
+  onScan('s_mv', async code=>{
+    const r = await api('/api/scan', {code});
+    if(r.type==='location'){
+      MV.loc = r.code; $('#st_loc').className='ok'; $('#st_loc').innerHTML=`<b>目标库位</b>${r.code}　<span class="muted">现有 ${r.items.length} 个标签</span>`;
+      if(MV.item) await mvDo(); return;
+    }
+    if(!r.item && /^[A-Z][A-Z0-9]{0,3}-\d/i.test(code)) throw new Error(`「${code}」看起来是库位码，但格式不完整，应为 区-列-层，如 A1-1-3。请重扫或检查库位标签。`);
+    if(!r.item) throw new Error(r.suspect ? `扫到的只有「${r.parsed.uid}」，没有识别出标签。请切换到英文输入法后重扫。` : '该标签还没入库，请先到【扫码入库】登记');
+    if(r.item.status!=='在库') throw new Error(`该标签状态为【${r.item.status}】`);
+    MV.item = r.item; $('#st_it').className='ok'; $('#st_it').innerHTML=`<b>待上架产品</b>${esc(r.item.uid)}<br><span class="muted">${esc(r.item.customer||'')} ${esc(r.item.vehicle||'')} ${esc(r.item.part||'')} × ${r.item.qty}，当前库位 ${esc(r.item.location||'未上架')}</span>`;
+    if(MV.loc) await mvDo();
+  });
+};
+async function mvDo(){
+  const it = MV.item, loc = MV.loc;
+  const r = await api(`/api/items/${encodeURIComponent(it.uid)}/move`, {location:loc, operator:op()});
+  MV.done.unshift(`${new Date().toLocaleTimeString('zh-CN',{hour12:false})}　${it.uid}　${it.location||'未上架'} → ${loc}`);
+  $('#mv_log').innerHTML = MV.done.map(esc).join('<br>');
+  toast(r.msg || `已上架到 ${loc}`);
+  MV.item = null; $('#st_it').className=''; $('#st_it').innerHTML='<b>待上架产品</b><span class="muted">继续扫下一件</span>';
+}
+function mvReset(){ MV.loc=null; $('#st_loc').className=''; $('#st_loc').innerHTML='<b>目标库位</b><span class="muted">未选择</span>'; $('#s_mv').focus(); }
+
+// ============================================================ 页面：扫码出库
+// 出库去向：只有三种，点一下即可。报废 = 处置；拆解分析的件出库后自动进入【分析跟踪】
+const OUT_GO = [{r:'拆解分析', k:'出库', tip:'出库后进入分析跟踪'}, {r:'返客户', k:'出库', tip:''}, {r:'报废', k:'处置', tip:''}, {r:'其他', k:'出库', tip:''}];
+// 选「其他」时用自己写的描述作为去向
+function goReason(sel, txt){ if(sel!=='其他') return sel; const t=(txt||'').trim(); if(!t) throw new Error('选了「其他」，请填写去向描述'); return '其他：'+t; }
+const outKind = r => (OUT_GO.find(x=>x.r===r)||{k:'出库'}).k;
+function beep(ok){ try{ const c=window._ac||(window._ac=new (window.AudioContext||window.webkitAudioContext)()); const o=c.createOscillator(), g=c.createGain();
+  o.frequency.value = ok?1200:300; g.gain.value=.15; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime+(ok?.12:.4)); }catch(e){} }
+function outCfg(){ try{ return JSON.parse(localStorage.getItem('out_cfg')||'{}'); }catch(e){ return {}; } }
+let OUT_TAB = 'scan';
+P.out = async el=>{
+  el.innerHTML = `<h2>扫码出库</h2>
+  <div class="tabs" style="margin:10px 0 12px"><button class="${OUT_TAB==='scan'?'on':''}" data-t="scan">扫码出库</button><button class="${OUT_TAB==='ana'?'on':''}" data-t="ana" id="out_tab_ana">分析跟踪</button></div>
+  <div id="out_body"></div>`;
+  el.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{ OUT_TAB=b.dataset.t; P.out(el); });
+  if(OUT_TAB==='ana') return anaView($('#out_body'));
+  outScanView($('#out_body')); anaCount();
+};
+function outScanView(el){
+  const c0 = outCfg(); const c = {reason: OUT_GO.some(x=>x.r===c0.reason) ? c0.reason : '拆解分析', fast: !!c0.fast, other: c0.other||''};
+  window.OUTC = c;
+  el.innerHTML = `<p class="hint">点选去向，然后扫产品标签。去向选「拆解分析」的件，拆完后到「分析跟踪」页签点「登记」填结果，<b>不用再扫码</b>。</p>
+  <div class="panel"><div class="row" style="gap:14px"><b>去向</b><div class="rbtn" id="o_go">${OUT_GO.map(x=>`<label><input type="radio" name="o_go" value="${x.r}" ${c.reason===x.r?'checked':''}>${x.r}${x.tip?`<span class="muted" style="font-weight:normal;font-size:12px">（${x.tip}）</span>`:''}</label>`).join('')}</div>
+    <input id="o_other" placeholder="请描述去向，如 借给设计部确认" value="${esc(c.other)}" style="width:240px;display:${c.reason==='其他'?'inline-block':'none'}">
+    <span class="sp" style="flex:1"></span><label class="row muted" style="gap:6px"><input type="checkbox" id="o_fast" style="width:auto" ${c.fast?'checked':''}>扫到即整件出库（不逐件确认）</label></div></div>
+  <div class="panel">${scanBox('s_out','扫描要出库的产品标签')}<div id="out_cur"></div></div>
+  <div class="panel"><div class="row" style="justify-content:space-between"><h3 style="margin:0">本次已出库</h3><span class="muted" id="out_sum"></span></div><div id="out_log" style="margin-top:10px"></div></div>`;
+  window.OUT = window.OUT || {done:[]};
+  const save = (ev)=>{ OUTC.reason=(document.querySelector('input[name=o_go]:checked')||{}).value||'拆解分析'; OUTC.fast=$('#o_fast').checked; OUTC.other=$('#o_other').value.trim();
+    $('#o_other').style.display = OUTC.reason==='其他' ? 'inline-block' : 'none';
+    try{ localStorage.setItem('out_cfg', JSON.stringify(OUTC)); }catch(e){}
+    if(OUTC.reason==='其他' && !OUTC.other && !(ev && ev.target.id==='o_other')) $('#o_other').focus(); else if(!(ev && ev.target.id==='o_other' && ev.type==='input')) $('#s_out').focus(); };
+  document.querySelectorAll('input[name=o_go]').forEach(x=>x.addEventListener('change', save)); $('#o_fast').addEventListener('change', save);
+  $('#o_other').addEventListener('input', save); $('#o_other').addEventListener('keydown', e=>{ if(e.key==='Enter') $('#s_out').focus(); });
+  outLog(); OUT.pending = null;
+  $('#s_out').addEventListener('keydown', e=>{ if(e.key==='Enter' && !$('#s_out').value.trim() && OUT.pending) OUT.pending(); });
+  onScan('s_out', async code=>{
+    try{ await outScan(code); }catch(ex){ if(ex.message!=='no operator'){ beep(false); $('#out_cur').innerHTML=`<div class="msg err">${esc(ex.message)}</div>`; } }
+  });
+}
+async function outScan(code){
+  op(); const reason=goReason(OUTC.reason, OUTC.other), kind=outKind(OUTC.reason);
+  const r = await api('/api/scan', {code});
+  if(r.type==='location') throw new Error(`扫到的是库位码 ${r.code}，请扫产品标签`);
+  const it = r.item;
+  if(!it) throw new Error(r.suspect ? `扫到的只有「${r.parsed.uid}」，没有识别出产品标签。多半是扫码枪处于中文输入法，请切换到英文后重扫。` : `该条码未入库：${r.parsed.uid}`);
+  if(it.status==='已换标') throw new Error(`这是旧标签，已换成新标签 ${(it.out_reason||'').replace('换标签→','')}，请扫新标签`);
+  if(it.status!=='在库') throw new Error(`该件已于 ${it.out_date||'-'} ${it.status}（${it.out_reason||''}），请勿重复扫描`);
+  OUT.pending = null;
+  if(OUTC.fast) return outDo(it, it.qty, kind, reason);
+  beep(true);
+  $('#out_cur').innerHTML = `<div class="msg info" style="margin-top:12px">${itHead(it).replace(/<\/?p[^>]*>/g,'')}
+    <div class="row" style="margin-top:10px"><span>${kind}数量（共 ${it.qty}）</span><input type="number" id="o_qty" min="1" max="${it.qty}" value="${it.qty}" style="width:90px">
+    <span class="muted">${esc(kind)}原因：${esc(reason)}</span><span class="sp" style="flex:1"></span>
+    <button onclick="OUT.pending=null;$('#out_cur').innerHTML='';$('#s_out').focus()">取消</button><button class="pri" id="o_ok">确认${kind}</button></div>
+    <div class="note">再按一次回车（扫描框为空时）即确认；要改数量，点数量框修改后回车。直接扫下一件则放弃这一件。</div></div>`;
+  const go1 = async()=>{ try{ await outDo(it, +$('#o_qty').value, kind, reason); }catch(e){ if(e.message!=='no operator'){ beep(false); toast(e.message,false);} } };
+  OUT.pending = go1; $('#o_ok').onclick = go1;
+  $('#o_qty').addEventListener('keydown', e=>{ if(e.key==='Enter') go1(); });
+  $('#s_out').focus();
+}
+async function outDo(it, qty, kind, reason){
+  OUT.pending = null;
+  const r = await api(`/api/items/${encodeURIComponent(it.uid)}/out`, {qty, reason, kind, operator:op()});
+  beep(true);
+  OUT.done.unshift({t:new Date().toLocaleTimeString('zh-CN',{hour12:false}), uid:it.uid, customer:it.customer, vehicle:it.vehicle, part:it.part, qty, loc:it.location, kind, reason, partial:r.partial, remain:r.remain, tracked:r.tracked});
+  $('#out_cur').innerHTML = `<div class="msg ok" style="margin-top:12px">${r.partial?`已${kind} ${qty} 件，原标签剩余 ${r.remain} 件`:`已${kind}：状态更新为"已出库"`}${r.tracked?'，<b>已进入「分析跟踪」待分析</b>':''}　${esc(it.uid)}　${esc(it.customer||'')} ${esc(it.vehicle||'')} ${esc(it.part||'')} × ${qty}　原库位 ${esc(it.location||'未上架')}</div>`;
+  outLog();
+  if(r.tracked) anaCount();
+  if(r.partial) relabelModal(it.uid, r.remain); else $('#s_out').focus();
+}
+function outLog(){
+  const d = OUT.done;
+  $('#out_sum').textContent = d.length ? `共 ${d.length} 个标签，${d.reduce((a,x)=>a+x.qty,0)} 件` : '';
+  $('#out_log').innerHTML = d.length ? `<div class="tbl"><table><thead><tr><th>时间</th><th>编号</th><th>客户</th><th>车型</th><th>部品</th><th class="num">数量</th><th>原库位</th><th>类型</th><th>原因</th><th></th></tr></thead><tbody>
+    ${d.map(x=>`<tr><td>${x.t}</td><td>${esc(x.uid)}</td><td>${esc(x.customer||'')}</td><td>${esc(x.vehicle||'')}</td><td>${esc(x.part||'')}</td><td class="num">${x.qty}</td><td>${esc(x.loc||'未上架')}</td><td>${x.kind}</td><td>${esc(x.reason)}</td><td>${x.partial?`<span class="muted">部分，剩 ${x.remain}</span>`:''}${x.tracked?(x.ana==='done'?'<span class="ares good">已登记结果</span>':`<button class="sm pri" onclick="anaForm('${esc(x.uid)}')">登记结果</button>`):''}</td></tr>`).join('')}</tbody></table></div>
+    <div class="row" style="margin-top:8px"><button class="sm" onclick="OUT.done=[];outLog()">清空本次清单</button><span class="muted">清空只影响这个列表，不影响出库记录。</span></div>` : '<span class="muted">暂无。扫码出库后在这里显示，方便当场核对。</span>';
+}
+
+// ============================================================ 页面：超期处理
+let OD_TAB = 'red';
+P.overdue = async el=>{
+  const j = await api('/api/items?level='+OD_TAB);
+  const cnt = {red:0,yellow:0}; (await api('/api/items?level=red,yellow')).items.forEach(r=>cnt[r.level]++);
+  el.innerHTML = `<h2>超期处理</h2><p class="hint">超期件需要确认：延期（需科长批准）、出库、处置或转库。每次处理都记入操作日志。保管期按类别：${catRule()}。</p>
+  <div class="tabs"><button class="${OD_TAB==='red'?'on':''}" onclick="OD_TAB='red';refresh()">超期 ${cnt.red}</button><button class="${OD_TAB==='yellow'?'on':''}" onclick="OD_TAB='yellow';refresh()">临期 ${cnt.yellow}</button></div>
+  <div id="od_tbl">${itemTable(j.items, ['level','location','uid','category','customer','vehicle','part','qty','complaint','in_date','days','due_date','oem_owner'], actBtns)}</div>
+  <div class="panel" style="margin-top:16px" id="mailpanel"><h3>超期邮件提醒</h3>${isTerm() ? `<p class="muted">这台电脑是现场终端，超期提醒邮件在主机（大屏那台）上发送。</p><div class="row"><button onclick="mailPreview()">预览今天的邮件</button></div>` : META.cfg?.smtp_host ? `
+    <p class="muted">每天 ${META.cfg?.mail_time||'08:30'} 自动检查一次，按 OEM 担当分组发给本人并抄送科长。</p>
+    <div class="row"><button onclick="mailPreview()">预览今天的邮件</button><button class="pri" onclick="mailRun()">立即发送</button></div>` : `
+    <p class="muted">用本机 Outlook 手动发送：点「在 Outlook 中生成邮件」，每位 OEM 担当一封，自动打开为待发送的新邮件（收件人、抄送科长、超期明细都已填好），检查后点 Outlook 的「发送」。全部发完后回来点「我已发送」，看板记下今天已发，当天不再提醒。</p>
+    <div class="row"><button onclick="mailPreview()">预览今天的邮件</button><button class="pri" onclick="mailDrafts()">在 Outlook 中生成邮件</button><button onclick="mailSent()">我已发送</button><span id="mail_st" class="muted"></span></div>`}<div id="mail_res"></div></div>`;
+  if(!META.cfg?.smtp_host && !isTerm()) api('/api/mail/status').then(s=>{ const e=$('#mail_st'); if(e) e.innerHTML = s.sent ? '<b style="color:var(--green)">✓ 今天已发送</b>' : (s.owners ? `今天待发送 ${s.owners} 封` : '今天没有超期件'); }).catch(()=>{});
+  bindRows(el);
+};
+async function mailPreview(){
+  const j = await api('/api/mail/preview', {});
+  $('#mail_res').innerHTML = j.mails.length ? j.mails.map(m=>`<div class="panel" style="margin-top:12px"><b>${esc(m.subject)}</b><br><span class="muted">收件人：${esc(m.to||'（未登记邮箱）')}　抄送：${esc(m.cc||'-')}</span><div style="margin-top:8px;overflow:auto">${m.html}</div></div>`).join('') : '<div class="msg ok">今天没有超期件，不发邮件。</div>';
+}
+async function mailRun(){
+  try{ const j = await api('/api/mail/run', {operator:op()});
+    $('#mail_res').innerHTML = `<table style="margin-top:12px"><tr><th>担当</th><th>收件人</th><th>抄送</th><th class="num">件数</th><th>结果</th></tr>${j.result.map(r=>`<tr><td>${esc(r.owner)}</td><td>${esc(r.to||'')}</td><td>${esc(r.cc||'')}</td><td class="num">${r.count}</td><td>${esc(r.status)}</td></tr>`).join('')||'<tr><td colspan=5>无超期件</td></tr>'}</table>`;
+  }catch(e){ if(e.message!=='no operator') toast(e.message,false); }
+}
+
+async function mailDrafts(){
+  try{ const j = await api('/api/mail/drafts', {operator:op()});
+    $('#mail_res').innerHTML = j.result.length ? `<table style="margin-top:12px"><tr><th>担当</th><th>收件人</th><th>抄送</th><th class="num">件数</th><th>结果</th></tr>${j.result.map(r=>`<tr><td>${esc(r.owner)}</td><td>${esc(r.to||'')}</td><td>${esc(r.cc||'')}</td><td class="num">${r.count}</td><td>${esc(r.status)}</td></tr>`).join('')}</table>
+      <p class="muted">Outlook 里每封检查后点「发送」。都发完后点上面的「我已发送」。邮件文件也保存在：${esc(j.folder)}</p>` : '<div class="msg ok">今天没有超期件，不用发邮件。</div>';
+  }catch(e){ if(e.message!=='no operator') toast(e.message,false); }
+}
+async function mailSent(){
+  try{ await api('/api/mail/sent', {operator:op()}); toast('已记录：今天的超期邮件已发送'); MAILST=null; mailBar(); const e=$('#mail_st'); if(e) e.innerHTML='<b style="color:var(--green)">✓ 今天已发送</b>'; }
+  catch(e){ if(e.message!=='no operator') toast(e.message,false); }
+}
+// 没有邮件服务器时，右下角提醒今天还没发超期邮件
+let MAILST=null, MAILST_T=0, MAILBAR_OFF='';
+async function mailBar(){
+  try{ if(!MAILST || Date.now()-MAILST_T>300000){ MAILST = await api('/api/mail/status'); MAILST_T = Date.now(); } }catch(e){ return; }
+  const s = MAILST; let d = $('#mailbar');
+  if(isTerm() || s.smtp || s.sent || !s.owners || MAILBAR_OFF===s.date){ if(d) d.remove(); return; }
+  if(!d){ d=document.createElement('div'); d.id='mailbar'; document.body.appendChild(d); }
+  d.innerHTML = `<span>今天有 <b>${s.owners}</b> 封超期提醒邮件待发送（${s.count} 个标签）</span><button class="sm pri" onclick="go('overdue').then(()=>$('#mailpanel')?.scrollIntoView({behavior:'smooth'}))">去发送</button><a title="今天先不提醒" onclick="MAILBAR_OFF=MAILST.date;mailBar()">×</a>`;
+}
+
+// ============================================================ 页面：搜索 / 导出
+let SQ = {status:'在库'};
+P.search = async (el, args)=>{
+  if(args) SQ = Object.assign({status:'在库'}, args);
+  const zones = META.zones||[];
+  el.innerHTML = `<h2>搜索 / 导出</h2><p class="hint">输入任意关键字（客户、车型、抱怨内容、担当、库位、编号、LOT……），多个关键字用空格隔开；也可以直接扫标签查找。</p>
+  <div class="panel"><div class="row"><input class="scan" id="q" placeholder="关键字或扫码" value="${esc(SQ.q||'')}" style="max-width:420px;font-size:15px;padding:8px 10px;border-width:1px"><button class="pri" id="q_go">搜索</button><button id="q_clr">清空条件</button></div>
+  <div class="row" style="margin-top:10px">
+    <select id="q_status">${['在库','已出库','已换标','误登记','全部'].map(s=>`<option ${SQ.status===s?'selected':''}>${s}</option>`).join('')}</select>
+    <select id="q_category"><option value="">类别：全部</option>${cats().map(c=>`<option ${SQ.category===c.name?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
+    <select id="q_level"><option value="">保管状态：全部</option>${['red','yellow','green'].map(l=>`<option value="${l}" ${SQ.level===l?'selected':''}>${LV[l]}</option>`).join('')}</select>
+    <select id="q_customer"><option value="">客户：全部</option>${(META.customers||[]).map(c=>`<option ${SQ.customer===c?'selected':''}>${esc(c)}</option>`).join('')}</select>
+    <select id="q_vehicle"><option value="">车型：全部</option>${(META.vehicles||[]).map(c=>`<option ${SQ.vehicle===c?'selected':''}>${esc(c)}</option>`).join('')}</select>
+    <select id="q_oem_owner"><option value="">担当：全部</option>${(META.owners||[]).map(o=>`<option ${SQ.oem_owner===o.name?'selected':''}>${esc(o.name)}</option>`).join('')}</select>
+    <select id="q_zone"><option value="">区域：全部</option>${zones.map(z=>`<option value="${esc(z)}" ${SQ.zone===z?'selected':''}>${zn(z)}</option>`).join('')}</select>
+    <span class="muted">入库日期</span><input type="date" id="q_date_from" value="${SQ.date_from||''}"> – <input type="date" id="q_date_to" value="${SQ.date_to||''}">
+  </div></div>
+  <div class="row" style="margin-bottom:10px"><b id="q_cnt"></b><span style="flex:1"></span><button id="x_f">导出搜索结果</button><button class="pri" id="x_all">一键导出全部（在库 / 已出库 / 操作日志）</button></div>
+  <div id="q_res"></div>`;
+  const run = async()=>{
+    SQ = {q:$('#q').value.trim()}; ['status','category','level','customer','vehicle','oem_owner','zone','date_from','date_to'].forEach(k=>{ const v=$('#q_'+k).value; if(v) SQ[k]=v; });
+    if(SQ.q && SQ.q.includes('#')) SQ.q = parse0(SQ.q), SQ.status='全部';
+    const qs = new URLSearchParams(SQ).toString();
+    let items = (await api('/api/items?'+qs)).items;
+    if(args&&args.unplaced) items = items.filter(r=>!r.location);
+    $('#q_cnt').textContent = `共 ${items.length} 条，${items.reduce((a,r)=>a+(r.qty||0),0)} 件`;
+    const cols = SQ.status==='在库' ? ['level','location','uid','category','customer','vehicle','part','qty','complaint','in_date','days','extended_until','oem_owner'] : ['status','level','location','uid','category','customer','vehicle','part','qty','complaint','in_date','out_date','out_reason','oem_owner'];
+    $('#q_res').innerHTML = itemTable(items, cols, r=>`<button class="sm danger" onclick="doDelete('${esc(r.uid)}')">删除</button>`); bindRows($('#q_res'));
+  };
+  window.SEARCH_RUN = run;
+  $('#q_go').onclick = run; $('#q').addEventListener('keydown', e=>{ if(e.key==='Enter') run(); });
+  el.querySelectorAll('select,input[type=date]').forEach(s=>s.onchange=run);
+  $('#q_clr').onclick = ()=>{ SQ={status:'在库'}; P.search(el); };
+  $('#x_f').onclick = ()=> location.href = '/api/export?scope=filter&'+new URLSearchParams(SQ).toString();
+  $('#x_all').onclick = ()=> location.href = '/api/export?scope=all';
+  $('#q').focus(); await run();
+};
+
+// ============================================================ 页面：趋势看板
+const PAL = ['#1F4E9A','#5B8BD9','#A9C1EA','#D9822B','#7F7F7F','#C9CED6'];
+P.trend = async el=>{
+  const t = await api('/api/trend'); const k = t.kpi;
+  CH.forEach(c=>c.destroy()); CH=[];
+  const mlab = padMonths(t.months.map(m=>m.slice(2).replace('-','.')));
+  const last3 = t.month_in.slice(-3).reduce((a,b)=>a+b,0), prev3 = t.month_in.slice(-6,-3).reduce((a,b)=>a+b,0);
+  const topV = t.overdue_vehicle[0];
+  el.innerHTML = `<h2>入库趋势</h2><p class="hint">近 3 个月入库 ${last3} 件，${prev3?`比前 3 个月${last3>=prev3?'增加':'减少'} ${Math.abs(Math.round((last3-prev3)/prev3*100))}%`:'前 3 个月无数据'}；当前超期 ${k.red} 个标签${topV?`，最多的是 ${esc(topV[0])}（${topV[1]} 个）`:''}。</p>
+  <div class="kpis">
+    <div class="kpi main red"><div class="v">${k.red}</div><div class="n">当前超期（标签数）</div></div>
+    <div class="kpi yellow"><div class="v">${k.yellow}</div><div class="n">临期</div></div>
+    <div class="kpi"><div class="v">${k.qty}</div><div class="n">在库件数</div></div>
+    <div class="kpi"><div class="v">${k.avg_days}</div><div class="n">平均在库天数</div></div>
+    <div class="kpi"><div class="v">${k.max_days}</div><div class="n">最长在库天数</div></div>
+  </div>
+  <div class="charts">
+    <div class="panel"><h3>月度入库件数（按车型）</h3><div class="cv"><canvas id="c1"></canvas></div></div>
+    <div class="panel"><h3>月度入库件数（按客户）</h3><div class="cv"><canvas id="c2"></canvas></div></div>
+    <div class="panel"><h3>月末超期标签数</h3><div class="cv"><canvas id="c3"></canvas></div><p class="note">口径：每月最后一天仍在库、且按所属类别已到保管天数的标签数，不扣除延期。</p></div>
+    <div class="panel"><h3>当前超期件分布</h3><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div><div class="muted">按车型</div><div class="cv"><canvas id="c4"></canvas></div></div><div><div class="muted">按 OEM 担当</div><div class="cv"><canvas id="c5"></canvas></div></div></div></div>
+  </div><p class="note">数据来源：本平台入库登记；不含已换标的旧记录。更新时间 ${t.updated}。</p>`;
+  const axis = {grid:{color:'#EEF0F3'}, ticks:{color:'#595959'}};
+  const base = {responsive:true, maintainAspectRatio:false, plugins:{legend:{position:'bottom', labels:{boxWidth:12, color:'#333'}}}, scales:{x:{...axis, stacked:true, grid:{display:false}}, y:{...axis, stacked:true, beginAtZero:true}}};
+  const stack = (id, series)=>{ const c=$('#'+id); CH.push(new Chart(c, {type:'bar', data:{labels:mlab, datasets:series.map((s,i)=>({label:s.name, data:s.data, backgroundColor: s.name==='其他'?'#C9CED6':PAL[i%5], borderWidth:0}))}, options:base})); };
+  stack('c1', t.by_vehicle); stack('c2', t.by_customer);
+  const c3=$('#c3');
+  CH.push(new Chart(c3, {type:'line', data:{labels:mlab, datasets:[{label:'超期标签数', data:t.overdue_trend, borderColor:'#C62828', backgroundColor:'#C62828', pointRadius:3, tension:0}]}, options:{...base, plugins:{legend:{display:false}}, scales:{x:{...axis, grid:{display:false}}, y:{...axis, beginAtZero:true}}}}));
+  const hbar = (id, pairs)=>{ const c=$('#'+id); c.parentElement.style.height=Math.max(140, pairs.length*30+40)+'px';
+    CH.push(new Chart(c, {type:'bar', data:{labels:pairs.map(p=>p[0]), datasets:[{data:pairs.map(p=>p[1]), backgroundColor:'#C62828', borderWidth:0}]}, options:{indexAxis:'y', responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{x:{...axis, beginAtZero:true, ticks:{precision:0, color:'#595959'}}, y:{...axis, grid:{display:false}}}}})); };
+  hbar('c4', t.overdue_vehicle); hbar('c5', t.overdue_owner);
+};
+
+// ============================================================ 页面：操作日志
+P.logs = async el=>{
+  const j = await api('/api/logs?limit=300');
+  el.innerHTML = `<h2>操作日志</h2><p class="hint">显示最近 300 条。完整日志在【搜索 / 导出】一键导出的"操作日志"表里。点击编号看该件的全部记录。</p>
+  <div class="tbl"><table><thead><tr><th>时间</th><th>操作人</th><th>动作</th><th>编号</th><th>原库位</th><th>新库位</th><th>详情</th></tr></thead><tbody>
+  ${j.logs.map(l=>`<tr class="${l.uid?'click':''}" data-uid="${esc(l.uid||'')}"><td>${esc(l.ts)}</td><td>${esc(l.operator)}</td><td>${esc(l.action)}</td><td>${esc(l.uid||'')}</td><td>${esc(l.loc_from||'')}</td><td>${esc(l.loc_to||'')}</td><td class="wrap">${esc(fmtDetail(l.detail))}</td></tr>`).join('')}
+  </tbody></table></div>`;
+  bindRows(el);
+};
+
+// ============================================================ 页面：库区管理
+let ZL = [];
+P.zones = async el=>{
+  const j = await api('/api/zones'); ZL = j.zones;
+  el.innerHTML = `<h2>库区管理</h2><p class="hint">库位码格式是"区-列-层"，例如 A1-1-3（A1 区第 1 列第 3 层）。在这里新增库区、改名称、增减列和层。扫到不在这里的库位码会提示"库位不存在"。</p>
+  <div class="panel"><div class="row" style="justify-content:space-between;margin-bottom:12px"><h3 style="margin:0">库区列表</h3><button class="pri" onclick="zoneForm()">＋ 新增库区</button></div>
+  <div class="tbl"><table><thead><tr><th>代码</th><th>名称</th><th class="num">列数</th><th class="num">层数</th><th class="num">库位数</th><th class="num">在库标签</th><th class="num">在库件数</th><th></th></tr></thead><tbody>
+  ${j.zones.map(z=>`<tr><td><b>${esc(z.code)}</b></td><td>${esc(z.name)||'<span class="muted">未命名</span>'}</td><td class="num">${z.cols}</td><td class="num">${z.levels}</td><td class="num">${z.locations}</td><td class="num">${z.labels}</td><td class="num">${z.qty}</td>
+    <td><button class="sm" onclick="zoneForm(ZL.find(x=>x.code==='${esc(z.code)}'))">编辑</button> <button class="sm danger" onclick="zoneDel('${esc(z.code)}',${z.labels})">删除</button></td></tr>`).join('') || '<tr><td colspan="8" class="muted">还没有库区，点右上角新增。</td></tr>'}
+  </tbody></table></div></div>
+  <div class="panel"><h3>说明</h3><ul class="muted" style="margin:0;padding-left:18px;line-height:1.8">
+    <li><b>改名称</b>：只改显示的名字（如"A 区 · 电子件"），库位码不变，不用重打库位标签。</li>
+    <li><b>改代码</b>（如 A 改成 D）：该区所有库位码、在库和已出库记录一起改成 D-x-x。<b>现场的库位标签要重新打印。</b>以前的操作日志保持原样。</li>
+    <li><b>增加列 / 层</b>：直接生成新库位。<b>减少列 / 层</b>：被去掉的库位里不能有在库件，有的话会列出来，请先移库。</li>
+    <li><b>删除库区</b>：整个区没有在库件时才能删除。</li></ul></div>`;
+};
+function zoneForm(z){
+  const isNew = !z; z = z || {code:'', name:'', cols:6, levels:4};
+  openModal(`<h3>${isNew?'新增库区':'编辑 '+esc(z.code)+' 区'}</h3><div class="form">
+    <label class="req"><span>库区代码（字母开头，可带数字，最多 4 位，如 A1）</span><input id="z_code" value="${esc(z.code)}" maxlength="4" style="text-transform:uppercase"></label>
+    <label><span>名称（可选）</span><input id="z_name" value="${esc(z.name)}" maxlength="20" placeholder="如 电子件、待处置"></label>
+    <label class="req"><span>列数</span><input id="z_cols" type="number" min="1" max="99" value="${z.cols}"></label>
+    <label class="req"><span>层数</span><input id="z_levels" type="number" min="1" max="99" value="${z.levels}"></label></div>
+    <p class="muted" id="z_hint" style="margin-top:12px"></p><div id="z_warn"></div>
+    <div class="acts"><button onclick="closeAll()">取消</button><button class="pri" id="z_ok">保存</button></div>`);
+  const hint = ()=>{ const c=$('#z_code').value.trim().toUpperCase()||'?', n=+$('#z_cols').value||0, l=+$('#z_levels').value||0;
+    $('#z_hint').textContent = `共 ${n*l} 个库位：${c}-1-1 … ${c}-${n}-${l}`;
+    $('#z_warn').innerHTML = (!isNew && c!==z.code && c!=='?') ? `<div class="msg err">代码从 ${esc(z.code)} 改成 ${esc(c)}：库位码会变成 ${esc(c)}-x-x，<b>现场 ${esc(z.code)} 区的库位标签要全部重新打印</b>。只想改显示名字的话，改"名称"就够了。</div>` : ''; };
+  ['z_code','z_cols','z_levels'].forEach(id=>$('#'+id).addEventListener('input', hint)); hint();
+  $('#z_ok').onclick = async()=>{ try{
+    const body = {operator:op(), name:$('#z_name').value.trim(), cols:$('#z_cols').value, levels:$('#z_levels').value};
+    const code = $('#z_code').value.trim().toUpperCase();
+    if(isNew) await api('/api/zones', {...body, code});
+    else await api('/api/zones/'+encodeURIComponent(z.code), {...body, new_code:code}, 'PUT');
+    closeAll(); await loadMeta(); toast(isNew?`已新增 ${code} 区`:'已保存'); P.zones($('#main'));
+  }catch(e){ if(e.message!=='no operator') toast(e.message,false); } };
+}
+function zoneDel(code, labels){
+  if(labels){ toast(`${code} 区还有 ${labels} 个在库标签，请先全部移走或出库，再删除。`, false); return; }
+  openModal(`<h3>删除 ${esc(code)} 区？</h3><p>该区的全部库位会一起删除。已出库记录里的库位码保留不变。</p><div class="acts"><button onclick="closeAll()">取消</button><button class="pri" id="z_del">确认删除</button></div>`);
+  $('#z_del').onclick = async()=>{ try{ await api('/api/zones/'+encodeURIComponent(code), {operator:op()}, 'DELETE'); closeAll(); await loadMeta(); toast(`已删除 ${code} 区`); P.zones($('#main')); }catch(e){ if(e.message!=='no operator') toast(e.message,false);} };
+}
+
+// ============================================================ 页面：设置
+P.settings = async el=>{
+  const s = await api('/api/settings'); const c = s.cfg;
+  if(isTerm()){
+    el.innerHTML = `<h2>设置</h2><div class="msg info">这台电脑是<b>现场终端</b>：类别、担当、库区、邮件等设置以主机（大屏那台）为准，请到主机上修改。</div>${syncPanel(c)}
+    <div class="panel" style="margin-top:24px"><h3>数据存放位置</h3><p class="muted">现场终端上的数据是主机数据的副本，每次同步自动更新。</p>
+      <div class="row"><code style="padding:6px 8px;background:#F3F5F8;border-radius:4px">${esc(s.data_dir||'')}</code><button class="sm" id="c_open">打开数据文件夹</button></div></div>`;
+    $('#c_open').onclick = async()=>{ try{ await api('/api/open_data', {}); }catch(e){ toast(e.message,false); } };
+    syncPanelBind(); return; }
+  el.innerHTML = `<h2>设置</h2><p class="hint">修改后点最下方【保存设置】。</p>
+  <div class="panel"><h3>旧件类别与保管周期</h3><p class="muted">每个类别单独设保管天数。入库、打标签时选类别；没选的按「默认」类别。已有记录在用的类别不能删除，可以改名或停用（停用后新登记时不再出现，已有记录照常计算）。</p>
+    <table id="t_cat"><thead><tr><th>类别名称</th><th>满几天变黄（临期）</th><th>满几天变红（超期）</th><th>状态</th><th>默认</th><th>在用记录</th><th></th></tr></thead><tbody></tbody></table>
+    <button class="sm" style="margin-top:8px" onclick="catRow({name:'',yellow_days:25,retention_days:30,active:true},0)">添加类别</button></div>
+  <div class="panel"><h3>看板</h3><div class="form">
+    <label><span>看板起始月份（月度图从此月开始，最多显示 12 个月）</span><input type="month" id="c_start_month" value="${esc(c.start_month||'2026-12')}"></label></div></div>
+  <div class="panel"><h3>OEM 担当与邮箱</h3><p class="muted">超期邮件发给担当本人，抄送所属科长。</p>
+    <table id="t_own"><thead><tr><th>担当姓名</th><th>担当邮箱</th><th>科长</th><th>科长邮箱</th><th></th></tr></thead><tbody></tbody></table>
+    <button class="sm" style="margin-top:8px" onclick="addRow('t_own',['','','',''])">添加一行</button></div>
+  <div class="panel"><h3>客户 → 默认担当</h3><p class="muted">入库时选了客户，自动带出担当（仍可手动改）。</p>
+    <table id="t_co"><thead><tr><th>客户</th><th>默认担当</th><th></th></tr></thead><tbody></tbody></table>
+    <button class="sm" style="margin-top:8px" onclick="addRow('t_co',['',''])">添加一行</button></div>
+  <div class="panel"><h3>邮件</h3><div class="form">
+    <label><span>每天检查时间</span><input type="time" id="c_mail_time" value="${c.mail_time}"></label>
+    <label><span>自动发送</span><select id="c_mail_enabled"><option value="1" ${c.mail_enabled?'selected':''}>开启</option><option value="0" ${!c.mail_enabled?'selected':''}>关闭</option></select></label>
+    <label><span>SMTP 服务器</span><input id="c_smtp_host" value="${esc(c.smtp_host)}" placeholder="向 IT 询问，如 mail.xxx.com"></label>
+    <label><span>端口</span><input type="number" id="c_smtp_port" value="${c.smtp_port}"></label>
+    <label><span>发件账号</span><input id="c_smtp_user" value="${esc(c.smtp_user)}"></label>
+    <label><span>密码</span><input type="password" id="c_smtp_password" value="${esc(c.smtp_password)}"></label>
+    <label><span>发件人地址</span><input id="c_smtp_from" value="${esc(c.smtp_from)}"></label>
+    <label><span>加密（STARTTLS）</span><select id="c_smtp_tls"><option value="0" ${!c.smtp_tls?'selected':''}>否</option><option value="1" ${c.smtp_tls?'selected':''}>是</option></select></label>
+  </div></div>
+  <div class="row"><button class="pri" id="c_save">保存设置</button></div>
+  <div class="panel" style="margin-top:24px"><h3>公司 logo</h3><p class="muted">显示在页面左上角。请选 PNG 图片（透明背景、高度 100 像素以上更清晰），选好后立即生效。</p>
+    <div class="row"><img src="/api/logo?t=${Date.now()}" style="height:32px;border:1px solid var(--line);padding:6px;border-radius:4px;background:#fff" id="c_logo_prev"><input type="file" id="c_logo" accept="image/png"></div></div>
+  ${syncPanel(c)}
+  <div class="panel" style="margin-top:24px"><h3>数据存放位置</h3><p class="muted">数据和程序分开保存，升级时解压新版本到任何位置都不会影响数据。需要手动备份时，把这个文件夹整个复制走即可。</p>
+    <div class="row"><code style="padding:6px 8px;background:#F3F5F8;border-radius:4px">${esc(s.data_dir||'')}</code><button class="sm" id="c_open">打开数据文件夹</button></div></div>
+  <div class="panel" style="margin-top:24px"><h3>关闭平台</h3><p class="muted">平台在后台运行，关闭浏览器窗口不会停止。需要彻底关闭时点下面的按钮。关闭后每天的超期邮件不会发送，下次双击桌面图标会重新启动。</p>
+  <button class="danger" id="c_stop">关闭平台</button></div>`;
+  $('#c_logo').onchange = async e=>{ const f=e.target.files[0]; if(!f) return; const fd=new FormData(); fd.append('file', f);
+    const r = await fetch('/api/logo', {method:'POST', body:fd}); const j = await r.json();
+    if(!r.ok) return toast(j.error||'上传失败', false);
+    const u='/api/logo?t='+Date.now(); $('#logo').src=u; $('#c_logo_prev').src=u; toast('logo 已更新'); };
+  $('#c_stop').onclick = ()=>{ openModal(`<h3>确认关闭平台？</h3><p>关闭后页面将无法使用，自动邮件也会停止，直到下次双击图标启动。</p><div class="acts"><button onclick="closeAll()">取消</button><button class="pri" id="m_ok">确认关闭</button></div>`);
+    $('#m_ok').onclick = async()=>{ try{ await api('/api/shutdown', {operator:op()}); closeAll(); $('#main').innerHTML='<div class="msg info">平台已关闭，可以关掉这个窗口了。下次双击桌面图标即可启动。</div>'; }catch(e){ if(e.message!=='no operator') toast(e.message,false);} }; };
+  $('#c_open').onclick = async()=>{ try{ await api('/api/open_data', {}); }catch(e){ toast(e.message,false); } };
+  syncPanelBind();
+  (c.categories||[]).forEach(x=>catRow(x, (s.cat_used||{})[x.name]||0, x.name===c.default_category));
+  s.owners.forEach(o=>addRow('t_own',[o.name,o.email,o.manager,o.manager_email]));
+  s.customer_owner.forEach(o=>addRow('t_co',[o.customer,o.owner]));
+  $('#c_save').onclick = async()=>{ try{
+    const rows = id=>[...document.querySelectorAll(`#${id} tbody tr`)].map(tr=>[...tr.querySelectorAll('input')].map(i=>i.value.trim()));
+    const cfg = {}; ['start_month','mail_time','smtp_host','smtp_port','smtp_user','smtp_password','smtp_from'].forEach(k=>cfg[k]=$('#c_'+k).value);
+    cfg.mail_enabled = $('#c_mail_enabled').value==='1'; cfg.smtp_tls = $('#c_smtp_tls').value==='1';
+    cfg.categories = [...document.querySelectorAll('#t_cat tbody tr')].map(tr=>({old:tr.dataset.old||'', name:tr.querySelector('.cn').value.trim(), yellow_days:+tr.querySelector('.cy').value, retention_days:+tr.querySelector('.cr').value, active:tr.querySelector('.ca').value==='1'})).filter(x=>x.name);
+    const dc = document.querySelector('#t_cat input[name=c_def]:checked'); cfg.default_category = dc ? dc.closest('tr').querySelector('.cn').value.trim() : '';
+    await api('/api/settings', {operator:op(), cfg, owners: rows('t_own').map(r=>({name:r[0],email:r[1],manager:r[2],manager_email:r[3]})), customer_owner: rows('t_co').map(r=>({customer:r[0],owner:r[1]}))});
+    await loadMeta(); toast('设置已保存'); }catch(e){ if(e.message!=='no operator') toast(e.message,false);} };
+};
+// ============================================================ 多台电脑共用（v1.2）
+function isTerm(){ return META.cfg?.role==='terminal'; }
+const ROLE_CN = {'':'单机', host:'主机', terminal:'现场终端'};
+function syncPanel(c){
+  return `<div class="panel" style="margin-top:24px"><h3>多台电脑共用</h3>
+  <p class="muted"><b>主机</b>：大屏那台，只能有一台，数据以它为准；每隔约 15 秒收取笔记本交来的操作，并把最新数据放到共享文件夹。<br>
+  <b>现场终端</b>：带扫码枪的笔记本，可以扫码入库、上架 / 移库、出库、打印标签、登记分析结果；操作先在本机生效，约 1 分钟内由主机录入。设置、库区、删除、发邮件只能在主机上做。断网时操作先存本机，连上后自动补交。<br>
+  <b>单机</b>：只用一台电脑时选这个（和以前一样）。</p>
+  <div class="form">
+    <label><span>本机角色</span><select id="y_role">${Object.entries(ROLE_CN).map(([k,v])=>`<option value="${k}" ${(c.role||'')===k?'selected':''}>${v}</option>`).join('')}</select></label>
+    <label style="grid-column:span 2"><span>共享文件夹（公司文件服务器）</span><input id="y_share" value="${esc(c.share_dir||'')}" placeholder="\\\\服务器\\共享\\文件夹"></label>
+    <label id="y_tid_l"><span>终端名称（显示在操作日志里）</span><input id="y_tid" value="${esc(c.terminal_id||'')}" placeholder="如 笔记本A区"></label>
+  </div>
+  <div class="row" style="margin-top:8px"><button class="pri" id="y_save">保存多机设置</button><span class="muted" id="y_hint"></span></div></div>`;
+}
+function syncPanelBind(){
+  const upd=()=>{ $('#y_tid_l').style.display = $('#y_role').value==='terminal' ? '' : 'none';
+    $('#y_hint').textContent = $('#y_role').value==='terminal' && !isTerm() ? '设为现场终端后，本机原有数据会先备份，再换成主机的数据。' : ''; };
+  $('#y_role').onchange = upd; upd();
+  $('#y_save').onclick = async()=>{ try{
+    const role=$('#y_role').value;
+    const r = await api('/api/sync/config', {operator:op(), role, share_dir:$('#y_share').value, terminal_id:$('#y_tid').value});
+    await loadMeta(); toast(`已设为「${ROLE_CN[r.role]}」`); syncChip(); go('settings');
+  }catch(e){ if(e.message!=='no operator') toast(e.message,false); } };
+}
+let SYNC_ST=null;
+async function syncChip(){
+  const el=$('#syncst'); if(!el) return;
+  try{ SYNC_ST = await api('/api/sync/status'); }catch(e){ return; }
+  const s=SYNC_ST; if(!s.role){ el.className='sync'; return; }
+  const hm=t=>t?t.slice(11,16):'—';
+  if(s.ok===false){ el.className='sync err'; el.innerHTML = s.role==='terminal' ? `离线：操作先存本机<br>待交 ${s.pending||0} 条` : '共享文件夹打不开'; return; }
+  const nf=(s.failed||[]).length;
+  if(s.role==='host'){ el.className='sync '+(nf?'warn':'ok'); el.innerHTML=`主机 · 同步 ${hm(s.last)}${nf?`<br>${nf} 条终端操作未执行`:''}`; }
+  else if(s.host_age!=null && s.host_age>180){ el.className='sync warn'; el.innerHTML=`终端 · 主机未在线<br>（最后 ${hm(s.heartbeat)}）待录入 ${s.pending||0} 条`; }
+  else{ el.className='sync '+(nf?'warn':'ok'); el.innerHTML=`终端 · 数据 ${hm(s.published)}<br>${s.pending?`待主机录入 ${s.pending} 条`:'已全部录入'}${nf?`<br>${nf} 条未执行`:''}`; }
+}
+function syncInfo(){
+  const s=SYNC_ST; if(!s) return;
+  const f=(s.failed||[]).map(x=>`<tr><td>${esc(x.op_time||'')}</td><td>${esc(x.terminal||'')}</td><td>${esc(x.operator||'')}</td><td>${esc(x.op||x.path||'')}</td><td>${esc(x.msg||'')}</td></tr>`).join('');
+  openModal(`<h3>多台电脑共用：${ROLE_CN[s.role]}</h3>
+    <p>共享文件夹：<code>${esc(s.share_dir)}</code><br>${s.role==='terminal'?`终端名称：${esc(s.terminal_id)}<br>主机：${esc(s.host||'—')}，主机数据时间 ${esc(s.published||'—')}，主机最后在线 ${esc(s.heartbeat||'—')}<br>待主机录入 ${s.pending||0} 条（其中未上传 ${s.unsent||0} 条）${s.host_age>180?'<br><b style="color:#9A5B00">主机超过 3 分钟没有更新：请确认大屏那台电脑开着、看板在运行。操作单已存好，主机打开后会自动录入。</b>':''}`:`今天录入终端操作 ${s.today_ops||0} 条，最后同步 ${esc(s.last||'—')}`}</p>
+    ${s.ok===false?`<div class="msg err">${esc(s.msg)}</div>`:''}
+    ${f?`<p><b>最近 3 天主机没有执行的终端操作</b>（多半是两边同时处理了同一件，以先到主机的那条为准；请核对实物后在主机上处理）：</p><div class="tbl"><table><tr><th>扫码时间</th><th>终端</th><th>操作人</th><th>操作</th><th>原因</th></tr>${f}</table></div>`:''}
+    <div class="acts"><button onclick="closeAll()">关闭</button></div>`);
+}
+setInterval(()=>{ if(META.cfg?.role) syncChip(); }, 20000);
+
+function catRow(c, used, isDef){ const tr=document.createElement('tr'); tr.dataset.old=c.name||'';
+  tr.innerHTML = `<td><input class="cn" value="${esc(c.name)}" style="width:100%" placeholder="如 无偿出库品"></td><td><input class="cy" type="number" min="1" value="${c.yellow_days}" style="width:90px"></td><td><input class="cr" type="number" min="2" value="${c.retention_days}" style="width:90px"></td>
+    <td><select class="ca"><option value="1" ${c.active!==false?'selected':''}>启用</option><option value="0" ${c.active===false?'selected':''}>停用</option></select></td>
+    <td style="text-align:center"><input type="radio" name="c_def" ${isDef?'checked':''} style="width:auto"></td><td class="num">${used||0}</td>
+    <td>${used?'<span class="muted">在用，不能删</span>':`<button class="sm danger" onclick="this.closest('tr').remove()">删除</button>`}</td>`;
+  $('#t_cat tbody').appendChild(tr); }
+function addRow(id, vals){ const tr=document.createElement('tr'); tr.innerHTML = vals.map(v=>`<td><input value="${esc(v)}" style="width:100%"></td>`).join('')+`<td><button class="sm danger" onclick="this.closest('tr').remove()">删除</button></td>`; $(`#${id} tbody`).appendChild(tr); }
+
+// ============================================================ 路由
+let CUR = 'overview';
+// ============================================================ 分析跟踪（扫码出库页的第二个页签，不需要再扫码）
+const astTag = s => `<span class="ast ${s==='已完成'?'s2':'s0'}">${esc(s||'')}</span>`;
+const aresTag = r => r ? `<span class="ares ${r==='良好'?'good':r==='不良'?'bad':'na'}">${esc(r)}</span>` : '';
+function anaBlock(it, a){
+  if(!a && it.status==='在库') return '';
+  if(!a) return `<div class="anabox"><b>拆解分析</b>　<span class="muted">未跟踪</span>　<button class="sm" onclick="anaForm('${esc(it.uid)}')">登记分析结果</button></div>`;
+  return `<div class="anabox"><div class="row" style="justify-content:space-between"><b>拆解分析</b><button class="sm ${a.status==='已完成'?'':'pri'}" onclick="anaForm('${esc(it.uid)}')">${a.status==='已完成'?'修改':'登记结果'}</button></div>
+    <div class="kv" style="margin:8px 0 0"><div>状态</div><div>${astTag(a.status)}</div>
+    ${a.result?`<div>结果</div><div>${aresTag(a.result)}</div>`:''}${a.problem?`<div>问题</div><div>${esc(a.problem)}</div>`:''}${a.report_no?`<div>报告号</div><div><b>${esc(a.report_no)}</b></div>`:''}
+    ${a.analyst?`<div>分析人</div><div>${esc(a.analyst)}</div>`:''}${a.done_date?`<div>完成日期</div><div>${esc(a.done_date)}</div>`:''}</div></div>`;
+}
+let ANA_TAB = '待分析', ANA_Q = '', ANA_PROB = [];
+async function anaView(box){
+  const j = await api(`/api/analysis?status=${encodeURIComponent(ANA_TAB)}&q=${encodeURIComponent(ANA_Q)}`); const st = j.stats; ANA_PROB = j.problems;
+  box.innerHTML = `<div class="panel"><div class="row" style="justify-content:space-between;margin-bottom:10px">
+    <div class="row"><div class="tabs" style="margin:0">${['待分析','已完成','全部'].map(t=>`<button class="${ANA_TAB===t?'on':''}" data-t="${t}">${t}${t==='待分析'?`（${st.pending}）`:''}</button>`).join('')}</div>
+      <span class="muted">本月完成 <b>${st.done_month}</b> 件，不良 <b style="color:var(--red)">${st.bad_month}</b> 件${st.bad_rate!==null?`（不良率 ${st.bad_rate}%）`:''}</span></div>
+    <div class="row"><input id="ana_q" placeholder="部品 / 客户 / 问题 / 报告号" value="${esc(ANA_Q)}" style="width:220px"><button id="ana_go">查询</button><button id="ana_x">导出 Excel</button></div></div>
+    ${j.rows.length?`<div class="tbl"><table><thead><tr><th></th><th>状态</th><th>编号</th><th>部品</th><th>客户</th><th>车型</th><th class="num">数量</th><th>抱怨内容</th><th>出库日期</th><th>结果</th><th>问题</th><th>报告号</th><th>分析人</th><th>完成日期</th></tr></thead><tbody>
+      ${j.rows.map(r=>`<tr class="click" data-uid="${esc(r.uid)}"><td><button class="sm ${r.status==='已完成'?'':'pri'}" onclick="anaForm('${esc(r.uid)}')">${r.status==='已完成'?'修改':'登记'}</button></td><td>${astTag(r.status)}</td><td>${esc(r.uid)}</td><td>${esc(r.part||'')}</td><td>${esc(r.customer||'')}</td><td>${esc(r.vehicle||'')}</td><td class="num">${r.out_qty||r.qty}</td><td class="wrap">${esc(r.complaint||'')}</td><td>${esc(r.out_date||'')}</td>
+        <td>${aresTag(r.result)}</td><td class="wrap">${esc(r.problem||'')}</td><td><b>${esc(r.report_no||'')}</b></td><td>${esc(r.analyst||'')}</td><td>${esc(r.done_date||'')}</td></tr>`).join('')}</tbody></table></div>`
+      :`<div class="msg info">${ANA_TAB==='待分析'?'没有待分析的旧件。扫码出库时去向选「拆解分析」，就会出现在这里。':'没有符合条件的记录'}</div>`}</div>`;
+  bindRows(box);
+  box.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{ ANA_TAB=b.dataset.t; anaView(box); });
+  const q = ()=>{ ANA_Q=$('#ana_q').value.trim(); anaView(box); };
+  $('#ana_go').onclick = q; $('#ana_q').addEventListener('keydown', e=>{ if(e.key==='Enter') q(); });
+  $('#ana_x').onclick = ()=>{ location.href=`/api/export?scope=analysis&status=${encodeURIComponent(ANA_TAB)}&q=${encodeURIComponent($('#ana_q').value.trim())}`; };
+  const c = $('#out_tab_ana'); if(c) c.textContent = `分析跟踪（${st.pending}）`;
+}
+function anaForm(uid){ return anaForm0(uid).catch(e=>{ toast(e.message,false); }); }
+async function anaForm0(uid){
+  const j = await api('/api/analysis/'+encodeURIComponent(uid)); const it=j.item, a=j.analysis||{};
+  if(!j.analysis && it.status==='在库') throw new Error('该件还在库里。拆解分析在出库后进行，请先扫码出库，去向选「拆解分析」。');
+  op();
+  openModal(`<h3>登记分析结果</h3><p class="muted" style="margin-top:-6px">${esc(it.uid)}　${esc(it.customer||'')} ${esc(it.vehicle||'')} ${esc(it.part||'')} × ${a.out_qty||it.qty}　抱怨：${esc(it.complaint||'—')}</p>
+    <div class="form" style="grid-template-columns:70px 1fr;align-items:center;gap:14px 12px;margin-top:14px">
+      <b>结果</b><div class="rbtn">${['良好','不良'].map(x=>`<label style="min-width:110px;justify-content:center"><input type="radio" name="a_res" value="${x}" ${a.result===x?'checked':''}>${aresTag(x)}</label>`).join('')}</div>
+      <b>问题</b><input id="a_problem" list="dl_aprob" value="${esc(a.problem && a.problem!=='无异常' ? a.problem : '')}" placeholder="选「不良」时填写，如 齿条磨损">
+      <b>报告号</b><input id="a_report_no" value="${esc(a.report_no||'')}" placeholder="MES 报告编号">
+    </div>${dl('dl_aprob', ANA_PROB.filter(x=>x!=='无异常'))}
+    <p class="muted" style="margin:12px 0 0">分析人（${esc(a.analyst||$('#operator').value)}）和日期自动记录。</p>
+    <div class="acts"><button onclick="closeAll()">取消</button><button class="pri" id="a_ok">保存</button></div>`);
+  $('#modal').style.width='min(560px,94vw)';
+  if(!ANA_PROB.length){ api('/api/analysis?status=none').then(r=>{ ANA_PROB=r.problems; const d=$('#dl_aprob'); if(d) d.innerHTML=ANA_PROB.filter(x=>x!=='无异常').map(v=>`<option value="${esc(v)}">`).join(''); }).catch(()=>{}); }
+  const res = ()=> (document.querySelector('input[name=a_res]:checked')||{}).value||'';
+  document.querySelectorAll('input[name=a_res]').forEach(x=>x.onchange=()=>{ if(res()==='不良') $('#a_problem').focus(); else $('#a_report_no').focus(); });
+  $('#a_ok').onclick = async()=>{ try{
+      const b = {operator:op(), result:res(), problem:$('#a_problem').value.trim(), report_no:$('#a_report_no').value.trim()};
+      if(!b.result) throw new Error('请选择结果：良好 或 不良');
+      if(b.result==='不良' && !b.problem){ $('#a_problem').focus(); throw new Error('结果为不良，请填写问题'); }
+      if(!b.report_no){ $('#a_report_no').focus(); throw new Error('请填写报告号'); }
+      await api('/api/analysis/'+encodeURIComponent(uid), b); closeAll(); toast('分析结果已保存');
+      (window.OUT?.done||[]).forEach(x=>{ if(x.uid===uid) x.ana='done'; });
+      if(CUR==='out'){ if(OUT_TAB==='ana') anaView($('#out_body')); else { outLog(); anaCount(); } }
+      else if($('#drawer').style.display==='block') showDetail(uid);
+    }catch(e){ if(e.message!=='no operator') toast(e.message,false);} };
+}
+async function anaCount(){ try{ const r = await api('/api/analysis?status=none'); const c=$('#out_tab_ana'); if(c) c.textContent=`分析跟踪（${r.stats.pending}）`; }catch(e){} }
+
+// ============================================================ 页面：标签打印
+function qrSvg(text){ const q=qrcode(0,'M'); q.addData(text); q.make(); return q.createSvgTag({cellSize:4, margin:0, scalable:true}); }
+function fmtD(d){ return (d||'').replace(/-/g,''); }
+// LOT 统一格式：年.月.日（两位年份），与 APP 标签一致，例 26.12.31
+function dateToLot(d){ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(d||''); return m ? `${m[1].slice(2)}.${m[2]}.${m[3]}` : ''; }
+function lotToDate(l){ const m=/^(\d{2})\.(\d{2})\.(\d{2})$/.exec(l||''); return m ? `20${m[1]}-${m[2]}-${m[3]}` : ''; }
+// 部品名按长度自动缩小字号（中文按 1.8 个字符宽估算），保证一行或两行放得下
+function bigFs(t, maxPt, widthMm){ const u=[...(t||'')].reduce((a,c)=>a+(/[\u2E80-\uFFFF]/.test(c)?1.8:1),0)||1;
+  const one = Math.floor(widthMm/(u*0.56*0.3528));           // 一行放得下的字号
+  if(one >= 50) return Math.min(maxPt, one);
+  return Math.max(30, Math.min(58, Math.floor(widthMm*1.9/(u*0.56*0.3528))));   // 否则排两行
+}
+function bigLabel(d, uid, code){
+  const v = x => esc(x ?? '');
+  const person = [v(d.person), d.dept?v(d.dept.toUpperCase()==='QA'?'品保':d.dept):''].filter(Boolean).join(' · ');
+  const qty = d.qty ? `${v(d.qty)} <span style="font-size:.55em">件</span>` : '';
+  return `<div class="lab big"><div class="L">
+    <div class="hd"><span class="k">部品</span><span class="v" style="font-size:${bigFs(d.part,72,150)}pt;max-height:48mm">${v(d.part)}</span></div>
+    <div class="hd"><span class="k">数量</span><span class="v" style="font-size:84pt;line-height:1">${qty}</span></div>
+    <div class="gr"><div><span class="k">客户</span><span class="v">${v(d.customer)}</span></div><div><span class="k">车种</span><span class="v">${v(d.vehicle)}</span></div>
+      <div><span class="k">LOT</span><span class="v">${v(d.lot)}</span></div><div><span class="k">日期</span><span class="v">${v(fmtD(d.label_date))}</span></div>
+      <div class="w"><span class="k">人名</span><span class="v">${person}</span></div></div></div>
+    <div class="R"><div class="qr">${code?qrSvg(code):'<div style="width:78mm;height:78mm;border:.6mm dashed #999;display:flex;align-items:center;justify-content:center;font-size:20pt;color:#777">打印时生成</div>'}</div>
+      ${d.category?`<div class="cat">${v(d.category)}</div>`:''}<div class="rm">${v(d.remark)}</div><div class="id">${v(uid||'')}</div></div></div>`;
+}
+function prodLabel(d, uid, code){
+  if(lblSpec()==='big') return bigLabel(d, uid, code);
+  const v = x => esc(x ?? '');
+  return `<div class="lab p"><table>
+    <tr><td class="k">部品</td><td class="v big">${v(d.part)}</td></tr>
+    <tr><td class="k">车种</td><td class="v">${v(d.vehicle)}</td></tr>
+    <tr><td class="k">客户</td><td class="v">${v(d.customer)}</td></tr>
+    <tr><td class="k">数量</td><td class="v big">${v(d.qty)}</td></tr>
+    <tr><td class="k">LOT</td><td class="v">${v(d.lot)}</td></tr>
+    <tr><td class="k">日期</td><td class="v">${v(fmtD(d.label_date))}</td></tr>
+    <tr><td class="k">人名</td><td class="v">${[v(d.person), d.dept?v(d.dept.toUpperCase()==='QA'?'品保':d.dept):''].filter(Boolean).join(' · ')}</td></tr>
+  </table><div class="r"><div class="qr">${code?qrSvg(code):'<div style="width:21mm;height:21mm;border:.3mm dashed #999;display:flex;align-items:center;justify-content:center;font-size:6pt;color:#777">打印时生成</div>'}</div>
+    <div class="rm">${v(d.remark)}</div><div class="id">${v(uid||'')}</div></div></div>`;
+}
+function locLabel(code){ const z=code.split('-')[0], n=(META.zone_names||{})[z];
+  const fs = code.length<=5 ? 25 : code.length<=7 ? 20 : 15;
+  return `<div class="lab l"><div><div class="c" style="font-size:${fs}pt">${esc(code)}</div><div class="z">${esc(z)} 区${n?' · '+esc(n):''}</div></div><div class="qr">${qrSvg(code)}</div></div>`; }
+function lblSpec(){ return $('#lb_spec')?.value || 'small'; }
+function printLabels(htmls){
+  if(!htmls.length) return toast('没有要打印的标签', false);
+  const spec = lblSpec();
+  let st = $('#pg_style'); if(!st){ st=document.createElement('style'); st.id='pg_style'; document.head.appendChild(st); }
+  if(spec==='a4'){
+    st.textContent='@page{size:A4 portrait;margin:0}';
+    const pages=[]; for(let i=0;i<htmls.length;i+=21) pages.push(`<div class="sheet">${htmls.slice(i,i+21).join('')}</div>`);
+    $('#print').innerHTML = pages.join('');
+  }else if(spec==='big'){
+    st.textContent='@page{size:A4 landscape;margin:0}';
+    $('#print').innerHTML = htmls.map(h=>`<div class="one">${h}</div>`).join('');
+  }else{
+    st.textContent='@page{size:60mm 40mm;margin:0}';
+    $('#print').innerHTML = htmls.map(h=>`<div class="one">${h}</div>`).join('');
+  }
+  // 60×40 打印校准：整体向右 / 向下移动（设置保存在平台里）
+  $('#print').className = spec==='small' ? 'small' : '';
+  $('#print').style.setProperty('--dx', (+(META.cfg?.label_dx)||0)+'mm');
+  $('#print').style.setProperty('--dy', (+(META.cfg?.label_dy)||0)+'mm');
+  setTimeout(()=>{ window.print(); }, 150);
+}
+let LB_TAB = 'prod';
+P.label = async (el, args)=>{
+  if(args && args.uid) LB_TAB='re';
+  const tabs = [['prod','产品标签'],['loc','库位标签'],['re','补打标签']];
+  const saved = (()=>{ try{ return JSON.parse(localStorage.getItem('lbl_cfg')||'{}'); }catch(e){ return {}; } })();
+  el.innerHTML = `<h2>标签打印</h2><p class="hint">生成带二维码的标签，三种规格：<b>60×40 标签机</b>，一张一个小标签，打印前把打印机纸张设为 60×40mm；<b>A4 小标签拼版</b>，没有标签机时用普通打印机打小标签，一页排 21 个（3 列 × 7 行），沿虚线裁开；<b>A4 横版大标签</b>，一页一张，字大，贴在包装箱上，一箱算一条记录，数量填箱内件数。打印对话框里请把「边距」设为「无」，缩放设为「100% / 实际大小」。</p>
+  <div class="row" style="justify-content:space-between;margin-bottom:12px"><div class="tabs" style="margin:0">${tabs.map(([k,t])=>`<button data-t="${k}" class="${LB_TAB===k?'on':''}">${t}</button>`).join('')}</div>
+    <label class="row"><span class="muted">打印规格</span><select id="lb_spec"><option value="small">60×40mm 标签机（不干胶）</option><option value="a4">A4 小标签拼版（21 个 / 页，裁开用）</option>${LB_TAB==='loc'?'':'<option value="big">A4 横版大标签（包装箱，一页一张）</option>'}</select></label></div>
+  <div class="panel" id="lb_cal" style="margin:0 0 12px;padding:10px 14px"><div class="row"><b>60×40 打印校准</b>
+    <span class="muted">打出来整体偏了就在这里调（正数 = 向右 / 向下，单位 mm），调好自动保存</span><span style="flex:1"></span>
+    <span class="muted">左右</span><input id="lb_dx" type="number" step="0.5" min="-10" max="10" style="width:70px" value="${+(META.cfg?.label_dx)||0}">
+    <span class="muted">上下</span><input id="lb_dy" type="number" step="0.5" min="-10" max="10" style="width:70px" value="${+(META.cfg?.label_dy)||0}">
+    <button class="sm" id="lb_test">打印对位测试</button></div></div>
+  <div id="lb_body"></div>`;
+  $('#lb_spec').value = (LB_TAB==='loc' && saved.spec==='big') ? 'small' : (saved.spec || 'small');
+  $('#lb_spec').onchange = ()=>{ try{ localStorage.setItem('lbl_cfg', JSON.stringify({...saved, spec:lblSpec()})); }catch(e){} saved.spec=lblSpec(); };
+  el.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{ LB_TAB=b.dataset.t; P.label(el); });
+  const cal = ()=>{ $('#lb_cal').style.display = lblSpec()==='small' ? '' : 'none'; }; cal(); $('#lb_spec').addEventListener('change', cal);
+  ['lb_dx','lb_dy'].forEach(i=>$('#'+i).onchange = async()=>{ try{ const r = await api('/api/label_offset', {dx:$('#lb_dx').value, dy:$('#lb_dy').value});
+    META.cfg.label_dx=r.dx; META.cfg.label_dy=r.dy; $('#lb_dx').value=r.dx; $('#lb_dy').value=r.dy; toast(`校准已保存：左右 ${r.dx} mm，上下 ${r.dy} mm`); }catch(e){ toast(e.message,false); } });
+  // 对位测试：示例内容 + 离纸边 1mm 的细框。细框四边都完整、和纸边距离均匀，说明位置正好
+  $('#lb_test').onclick = ()=>printLabels([prodLabel({part:'对位测试', qty:1, vehicle:'TEST', customer:'TEST', lot:'26.12.31', label_date:ymd(), person:'细框应完整', dept:'QA', remark:'四边细框完整即可'}, 'TEST', 'TEST').replace('class="lab p"','class="lab p test"')]);
+  ({prod:lbProd, loc:lbLoc, re:lbRe})[LB_TAB]($('#lb_body'), args);
+};
+function lbProd(box){
+  const L = (()=>{ try{ return JSON.parse(localStorage.getItem('lbl_last')||'{}'); }catch(e){ return {}; } })();
+  const v = k => esc(L[k] ?? '');
+  box.innerHTML = `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:start">
+  <div class="panel" style="margin:0"><div class="form">
+    <label class="req"><span>部品</span><input id="l_part" list="dl_pt" value="${v('part')}"></label>
+    <label class="req"><span>数量</span><input id="l_qty" type="number" min="1" value="${v('qty')||1}"></label>
+    <label class="req"><span>类别（决定保管周期，入库时自动带出）</span><select id="l_category">${catOpts(L.category)}</select></label>
+    <label><span>车种 / 车型</span><input id="l_vehicle" list="dl_v" value="${v('vehicle')}"></label>
+    <label><span>客户</span><input id="l_customer" list="dl_c" value="${v('customer')}"></label>
+    <label><span>LOT（选日期，自动转成 26.12.31 格式）</span><input id="l_lotd" type="date" value="${esc(lotToDate(L.lot))}"></label>
+    <label><span>日期</span><input id="l_label_date" type="date" value="${ymd()}"></label>
+    <label><span>人名</span><input id="l_person" value="${esc(L.person || $('#operator').value)}"></label>
+    <label><span>部门代码</span><input id="l_dept" value="${esc(L.dept && L.dept!=='PB' ? L.dept : 'QA')}" placeholder="QA = 品保"></label>
+    <label class="wide"><span>备注（印在二维码下方）</span><input id="l_remark" list="dl_rm" value="${v('remark')}" placeholder="如 无偿出库保留"></label>
+    <label class="wide"><span>抱怨内容（不印在标签上，扫码入库时自动带出）</span><input id="l_complaint" list="dl_p" value="${v('complaint')}"></label>
+    <label><span>OEM担当（入库用）</span><select id="l_oem_owner">${ownerOpts(L.oem_owner)}</select></label>
+    <label><span>打印份数</span><input id="l_copies" type="number" min="1" max="200" value="1"></label>
+  </div>${dl('dl_c',META.customers)}${dl('dl_v',META.vehicles)}${dl('dl_p',META.complaints)}${dl('dl_pt',META.parts)}${dl('dl_rm',['无偿出库保留','有偿出库保留','分析用','待判定'])}
+  <label class="row" style="margin-top:14px"><input type="checkbox" id="l_in" style="width:auto"> 打印后直接登记入库（需填客户、车型、OEM担当、抱怨内容；库位可稍后扫码上架）</label>
+  <div class="row" style="margin-top:14px"><button class="pri" id="l_go">生成并打印</button><span class="muted">每份是一个独立编号的标签</span></div></div>
+  <div><div class="muted" style="margin-bottom:6px">预览（小标签放大 1.6 倍，大标签按比例缩小）</div><div class="lprev"><div class="zoom" id="l_prev"></div></div></div></div>`;
+  const F = ['part','qty','category','vehicle','customer','lotd','label_date','person','dept','remark','complaint','oem_owner'];
+  const get = ()=>{ const d=Object.fromEntries(F.map(k=>[k, $('#l_'+k).value.trim()])); d.lot=dateToLot(d.lotd); delete d.lotd; return d; };
+  const prev = ()=>{ $('#l_prev').innerHTML = prodLabel(get(), '', ''); };
+  F.forEach(k=>{ $('#l_'+k).addEventListener('input', prev); $('#l_'+k).addEventListener('change', prev); }); $('#lb_spec').addEventListener('change', prev); prev();
+  $('#l_customer').onchange = ()=>{ const o=META.customer_owner[$('#l_customer').value.trim()]; if(o) $('#l_oem_owner').value=o; };
+  $('#l_go').onclick = async()=>{ try{
+    const d = get(), operator = op(), copies = +$('#l_copies').value || 1;
+    if(!d.part) throw new Error('请填写部品');
+    if($('#l_in').checked){ const miss=[['customer','客户'],['vehicle','车型'],['oem_owner','OEM担当'],['complaint','抱怨内容']].filter(([k])=>!d[k]).map(x=>x[1]); if(miss.length) throw new Error('直接入库需要填写：'+miss.join('、')); }
+    const r = await api('/api/labels', {...d, copies, operator});
+    try{ localStorage.setItem('lbl_last', JSON.stringify(d)); }catch(e){}
+    let n = 0;
+    if($('#l_in').checked){ for(const l of r.labels){ await api('/api/items', {operator, uid:l.uid, raw_code:l.code, dept:d.dept, lot:d.lot, part:d.part, qty:d.qty, customer:d.customer, vehicle:d.vehicle, complaint:d.complaint, oem_owner:d.oem_owner, category:d.category, in_date:ymd(), note:[d.remark, d.person?'贴标人 '+d.person:''].filter(Boolean).join('；')}); n++; } loadMeta(); }
+    printLabels(r.labels.map(l=>prodLabel(r.data, l.uid, l.code)));
+    toast(`已生成 ${r.labels.length} 个标签${n?`，并登记入库 ${n} 件（未上架）`:''}`);
+  }catch(e){ if(e.message!=='no operator') toast(e.message,false); } };
+}
+async function lbLoc(box){
+  const zs = (await api('/api/zones')).zones;
+  box.innerHTML = `<div class="panel" style="margin:0"><div class="form">
+    <label><span>库区</span><select id="k_zone">${zs.map(z=>`<option value="${esc(z.code)}" data-c="${z.cols}" data-l="${z.levels}">${zn(z.code,{[z.code]:z.name})}（${z.cols} 列 × ${z.levels} 层）</option>`).join('')}</select></label>
+    <label><span>列：从</span><input id="k_c1" type="number" min="1"></label><label><span>列：到</span><input id="k_c2" type="number" min="1"></label>
+    <label><span>层：从</span><input id="k_l1" type="number" min="1"></label><label><span>层：到</span><input id="k_l2" type="number" min="1"></label>
+    <label class="wide"><span>或直接输入库位（逗号或换行分隔，填了就只打这些）</span><input id="k_list" placeholder="如 A1-1-3, A1-1-4"></label>
+  </div><div class="row" style="margin-top:14px"><button class="pri" id="k_go">打印</button><span class="muted" id="k_cnt"></span></div></div>
+  <div class="muted" style="margin:14px 0 6px">预览（前 6 个，实际大小 ×1.6）</div><div class="lprev"><div class="zoom row" id="k_prev" style="gap:8px"></div></div>`;
+  const setZ = ()=>{ const o=$('#k_zone').selectedOptions[0]; if(!o) return; $('#k_c1').value=1; $('#k_c2').value=o.dataset.c; $('#k_l1').value=1; $('#k_l2').value=o.dataset.l; upd(); };
+  const codes = ()=>{ const t=cleanCode($('#k_list').value).toUpperCase(); if(t) return t.split(/[\s,，、;；]+/).filter(Boolean);
+    const z=$('#k_zone').value, out=[]; const [c1,c2,l1,l2]=['k_c1','k_c2','k_l1','k_l2'].map(i=>+$('#'+i).value||0);
+    for(let c=Math.min(c1,c2);c<=Math.max(c1,c2);c++) for(let l=Math.min(l1,l2);l<=Math.max(l1,l2);l++) if(c>0&&l>0) out.push(`${z}-${c}-${l}`); return out; };
+  const upd = ()=>{ const c=codes(); $('#k_cnt').textContent=`共 ${c.length} 个${lblSpec()==='a4'?`，${Math.ceil(c.length/21)} 页 A4`:''}`; $('#k_prev').innerHTML=c.slice(0,6).map(locLabel).join(''); };
+  if(!zs.length){ box.innerHTML='<div class="msg info">还没有库区，请先到【库区管理】添加。</div>'; return; }
+  $('#k_zone').onchange=setZ; ['k_c1','k_c2','k_l1','k_l2','k_list'].forEach(i=>$('#'+i).addEventListener('input',upd)); $('#lb_spec').addEventListener('change',upd); setZ();
+  $('#k_go').onclick = ()=>printLabels(codes().map(locLabel));
+}
+async function lbRe(box, args){
+  box.innerHTML = `<div class="panel" style="margin:0"><p class="muted" style="margin-top:0">扫旧标签或输入编号，按原编号重新打印（与原标签完全一致，可直接替换）。也可以在物品详情里点「补打标签」。</p>
+    ${scanBox('r_in','扫描旧标签 / 输入编号后回车')}<div id="r_res" style="margin-top:12px"></div></div>`;
+  const show = async uid=>{ const j = await api('/api/labels/'+encodeURIComponent(uid)); const h = prodLabel(j.data, j.uid, j.code);
+    $('#lb_spec').onchange2 = ()=>show(uid);
+    $('#r_res').innerHTML = `<div class="row" style="align-items:flex-start;gap:20px"><div class="lprev"><div class="zoom">${h}</div></div>
+      <div><p>编号 <b>${esc(j.uid)}</b></p><p class="muted">二维码内容：<code>${esc(j.code)}</code></p><div class="row"><span class="muted">份数</span><input id="r_n" type="number" min="1" value="1" style="width:70px"><button class="pri" id="r_go">打印</button></div></div></div>`;
+    $('#r_go').onclick = ()=>printLabels(Array(Math.max(1,+$('#r_n').value||1)).fill(prodLabel(j.data, j.uid, j.code))); };
+  $('#lb_spec').addEventListener('change', ()=>{ const f=$('#lb_spec').onchange2; if(f && $('#r_res').innerHTML) f(); });
+  onScan('r_in', async code=>{ const r = await api('/api/scan', {code}); if(r.type==='location') throw new Error('这是库位码，请到「库位标签」里打印'); await show(r.parsed.uid); });
+  if(args && args.uid) await show(args.uid);
+}
+// 侧边栏：5 分钟没有使用就收起，鼠标移到屏幕最左边再展开
+const NAV_IDLE = 5*60*1000; let NAVT;
+function navShow(){ document.body.classList.remove('navhide'); clearTimeout(NAVT); NAVT=setTimeout(()=>document.body.classList.add('navhide'), NAV_IDLE); }
+$('#navhot').addEventListener('mouseenter', navShow); $('#navhot').addEventListener('click', navShow);
+['mousemove','click'].forEach(ev=>$('#nav').addEventListener(ev, navShow));
+navShow();
+let RZ; window.addEventListener('resize', ()=>{ clearTimeout(RZ); RZ=setTimeout(()=>{ if(CUR==='overview' && $('#modal').style.display!=='block') P.overview($('#main')); }, 300); });
+
+async function go(p, args){ CUR=p; $('#main').classList.toggle('fit', p==='overview'); document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on', a.dataset.p===p)); closeAll(); location.hash=p;
+  try{ await P[p]($('#main'), args); }catch(e){ $('#main').innerHTML=`<div class="msg err">${esc(e.message)}</div>`; }
+  mailBar(); if(META.cfg?.role) syncChip(); }
+function refresh(){ if(['overview','board','overdue','trend','logs'].includes(CUR)) P[CUR]($('#main')); else if(CUR==='search') $('#q_go')&&$('#q_go').click(); }
+document.querySelectorAll('nav a').forEach(a=>a.onclick=()=>go(a.dataset.p));
+setInterval(()=>{ if(CUR==='overview' && $('#modal').style.display!=='block') P.overview($('#main')); }, 300000);
+setInterval(()=>{ if(CUR==='board' && $('#modal').style.display!=='block' && $('#drawer').style.display!=='block') P.board($('#main')); }, 60000);
+loadMeta().then(()=>{ const h=(location.hash||'').slice(1); go(h in P ? h : 'overview'); });
+</script>
+</body>
+</html>
