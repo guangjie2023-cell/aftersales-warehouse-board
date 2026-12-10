@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""售后旧件仓库看板平台（单机版）
+"""售后仓库管理看板平台（单机版）
 
 运行：python app.py  然后浏览器打开 http://127.0.0.1:8765
-数据：和程序分开，放在用户目录下的「售后旧件仓库看板数据」文件夹（warehouse.db、config.json、logo、备份）。
+数据：和程序分开，放在用户目录下的「售后仓库管理看板数据」文件夹（warehouse.db、config.json、logo、备份）。
      这样升级时不管覆盖解压还是解压到新文件夹，都不会动到数据。v1.1.5 及以前数据在程序文件夹的 data 里，
      第一次运行新版时自动复制过来（只复制，不删除原来的）。
 """
@@ -22,14 +22,18 @@ from email.message import EmailMessage
 import sys
 
 BASE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.2.1"
+VERSION = "1.2.2"
 sys.path.insert(0, os.path.join(BASE, "lib"))   # 运行组件已打包在 lib 文件夹，不需要另外安装
 
 from flask import Flask, g, jsonify, request, send_file, send_from_directory
 
 def _data_dir():
     env = os.environ.get("WAREHOUSE_DATA")      # 测试或特殊部署时可指定数据文件夹
-    return os.path.abspath(env) if env else os.path.join(os.path.expanduser("~"), "售后旧件仓库看板数据")
+    if env:
+        return os.path.abspath(env)
+    home = os.path.expanduser("~")
+    new, old = os.path.join(home, "售后仓库管理看板数据"), os.path.join(home, "售后旧件仓库看板数据")
+    return old if os.path.isdir(old) and not os.path.isdir(new) else new   # v1.2.0 及以前的数据文件夹照常使用
 
 
 DATA = _data_dir()
@@ -38,7 +42,7 @@ OUTBOX = os.path.join(DATA, "outbox")
 DB_PATH = os.path.join(DATA, "warehouse.db")
 CFG_PATH = os.path.join(DATA, "config.json")
 SYNC = os.path.join(DATA, "sync")               # v1.2 多台电脑共用：操作单、主机数据副本
-HOST_CFG = os.path.join(SYNC, "host_cfg.json")  # 现场终端：主机的设置（类别、担当等）
+HOST_CFG = os.path.join(SYNC, "host_cfg.json")  # 现场终端：主机的设置（类别、负责人等）
 os.makedirs(OUTBOX, exist_ok=True)
 
 DEFAULT_CFG = {
@@ -63,12 +67,12 @@ DEFAULT_CFG = {
     "slogan": "",   # 【】里的字放大显示，{} 里的字放大并用金色
     "slogan2": "",              # {} 里的字用金色；留空则不显示
     "dept_code": "QA",     # 本部门在标签二维码里的代码
-    "dept_name": "品保",   # 部门代码对应的中文名（扫码时显示）
+    "dept_name": "质量部",   # 部门代码对应的中文名（扫码时显示）
 }
 # 只属于这台电脑的设置（现场终端不跟主机同步）
 LOCAL_KEYS = ("role", "share_dir", "terminal_id", "label_dx", "label_dy", "data_version",
               "smtp_password", "last_mail_date", "mail_sent_date")
-# 旧件类别：每个类别单独设保管周期。保存在 config.json 的 categories 里
+# 类别：每个类别单独设保管周期。保存在 config.json 的 categories 里
 DEFAULT_CATEGORY = "A类产品"
 
 
@@ -87,7 +91,7 @@ FIELDS = [
     ("uid", "唯一编号"), ("raw_code", "条码原文"), ("dept", "部门"), ("lot", "LOT"),
     ("part", "部品"), ("qty", "数量"), ("category", "类别"), ("customer", "客户"), ("vehicle", "车型"),
     ("complaint", "抱怨内容"), ("prod_date", "生产日期"), ("repair_date", "维修日期"),
-    ("in_date", "入库日期"), ("oem_owner", "OEM担当"), ("location", "库位"),
+    ("in_date", "入库日期"), ("oem_owner", "负责人"), ("location", "库位"),
     ("status", "状态"), ("extended_until", "延期至"), ("out_date", "出库日期"),
     ("out_reason", "出库原因"), ("parent_uid", "原标签编号"), ("note", "备注"),
 ]
@@ -288,7 +292,7 @@ def ensure_location(con, code):
 
 
 # ---------------------------------------------------------------- 条码解析
-DEPT_NAMES = {"QA": "品保"}   # 标签部门代码 -> 中文名（扫码时显示用）
+DEPT_NAMES = {"QA": "质量部"}   # 标签部门代码 -> 中文名（扫码时显示用）
 
 
 def clean_code(code):
@@ -299,11 +303,11 @@ def clean_code(code):
 
 
 def parse_code(code):
-    """识别扫到的是库位码还是旧件码。
+    """识别扫到的是库位码还是产品码。
 
-    旧件码现行格式（APP v1，5 段）：部门#LOT#部品#数量#唯一编号
-      例：PB#26.12.31#E/B#6#261203085016755
-    APP 升级后可在后面追加：#客户#车型#抱怨内容#生产日期#维修日期#OEM担当
+    产品码现行格式（APP v1，5 段）：部门#LOT#部品#数量#唯一编号
+      例：QA#26.12.31#E/B#6#261203085016755
+    APP 升级后可在后面追加：#客户#车型#抱怨内容#生产日期#维修日期#负责人
     其他格式：整串当作唯一编号，信息在平台补录。
     """
     code = clean_code(code)
@@ -393,7 +397,7 @@ def api_scan():
     uid = res["parsed"]["uid"]
     item = get_item(db(), uid)
     res["item"] = item
-    if not item:  # 新件：本平台打印的标签带出打印时填的信息；再按客户带出担当
+    if not item:  # 新件：本平台打印的标签带出打印时填的信息；再按客户带出负责人
         p = res["parsed"]
         lab = db().execute("SELECT data FROM labels WHERE uid=?", (uid,)).fetchone()
         if lab:
@@ -562,7 +566,7 @@ def api_extend(uid):
     if not until or until <= today():
         return jsonify(error="延期日期要晚于今天"), 400
     if not b.get("approver"):
-        return jsonify(error="请填写批准科长"), 400
+        return jsonify(error="请填写批准主管"), 400
     con.execute("UPDATE items SET extended_until=?,updated_at=? WHERE uid=?", (until.isoformat(), now_str(), uid))
     log(con, b.get("operator"), "延期", uid, detail={"原到期": enrich(it)["due_date"], "延期至": until.isoformat(),
                                                     "批准": b.get("approver"), "原因": b.get("reason")})
@@ -749,6 +753,85 @@ def _show_months(cfg, n=12):
 
 def _month_end(y, m):
     return dt.date(y + (m == 12), m % 12 + 1, 1) - dt.timedelta(days=1)
+
+
+# ---------------------------------------------------------------- 示例数据（第一次打开时看看满屏效果）
+DEMO_NOTE = "示例数据"
+
+
+@app.post("/api/demo/load")
+def api_demo_load():
+    """库里还没有任何记录时，生成一批示例数据（标记为「示例数据」，可一键清除）。"""
+    import random
+    con = db()
+    if con.execute("SELECT COUNT(*) FROM items").fetchone()[0]:
+        return jsonify(error="已经有数据了，示例数据只能在空库里载入"), 400
+    cfg = load_cfg()
+    cats = [c["name"] for c in cfg["categories"] if c.get("active", True)] or [cfg["default_category"]]
+    rnd = random.Random(20261210)
+    made = []
+    plan = [("A1", "1号区", cats[0]), ("B1", "2号区", cats[1] if len(cats) > 1 else cats[0]), ("C1", "待定区", None)]
+    zmap = {}
+    for code, name, cat in plan:
+        if not con.execute("SELECT 1 FROM zones WHERE code=?", (code,)).fetchone():
+            con.execute("INSERT INTO zones(code,name,cols,levels) VALUES(?,?,?,?)", (code, name, 6, 4))
+            fill_zone(con, code, 6, 4)
+            made.append(code)
+        zmap[code] = cat
+    parts = ["减震器", "制动卡钳", "转向管柱", "ESC 模块", "真空助力器", "球头", "电子助力转向", "齿条总成", "轮毂轴承"]
+    custs = ["客户A", "客户B", "客户C", "客户D", "客户E", "客户F"]
+    vehs = ["车型X", "车型Y", "车型Z"]
+    t = today()
+    dept = (cfg.get("dept_code") or "QA").upper()
+    n = 0
+    for back in range(40, -1, -1):
+        for _ in range(rnd.choice([0, 1, 1, 2, 2, 3])):
+            n += 1
+            d = t - dt.timedelta(days=back)
+            zone = rnd.choices(["A1", "B1", "C1"], [6, 3, 1])[0]
+            cat = zmap[zone] or rnd.choice(cats)
+            loc = f"{zone}-{rnd.randint(1, 6)}-{rnd.randint(1, 4)}"
+            if back < 4 and rnd.random() < 0.35:
+                loc = None                                   # 刚入库还没上架
+            status, out = "在库", None
+            if back > 12 and rnd.random() < (0.7 if back > 27 else 0.3):
+                status, out = "已出库", (d + dt.timedelta(days=rnd.randint(3, 12))).isoformat()
+            uid = f"DEMO{n:05d}"
+            con.execute("""INSERT INTO items(uid,dept,lot,part,qty,customer,vehicle,in_date,location,status,out_date,
+                           note,created_at,category) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                        (uid, dept, d.strftime("%y.%m.%d"), rnd.choice(parts), rnd.choice([1, 1, 1, 2, 3, 6]),
+                         rnd.choice(custs), rnd.choice(vehs), d.isoformat(), loc, status, out, DEMO_NOTE,
+                         f"{d.isoformat()} 09:00:00", cat))
+            if status == "已出库" and rnd.random() < 0.4:
+                ca = f"{(t - dt.timedelta(days=rnd.randint(2, 12))).isoformat()} 10:00:00"
+                con.execute("INSERT OR IGNORE INTO analysis(uid,status,out_qty,created_at,updated_at) VALUES(?,?,?,?,?)",
+                            (uid, "待分析", 1, ca, ca))
+    full = dict(json.load(open(CFG_PATH, encoding="utf-8"))) if os.path.exists(CFG_PATH) else {}
+    full.update(demo_loaded=True, demo_zones=made)
+    save_cfg(full)
+    log(con, (request.json or {}).get("operator") or "系统", "载入示例数据", detail={"标签数": n})
+    con.commit()
+    return jsonify(ok=True, labels=n)
+
+
+@app.post("/api/demo/clear")
+def api_demo_clear():
+    """删除全部示例数据，以及载入时自动新建、现在已经空着的库区。"""
+    con = db()
+    uids = [r[0] for r in con.execute("SELECT uid FROM items WHERE note=?", (DEMO_NOTE,))]
+    con.executemany("DELETE FROM analysis WHERE uid=?", [(u,) for u in uids])
+    con.execute("DELETE FROM items WHERE note=?", (DEMO_NOTE,))
+    cfg = load_cfg()
+    for z in cfg.get("demo_zones") or []:
+        if not con.execute("SELECT 1 FROM items WHERE location LIKE ?", (z + "-%",)).fetchone():
+            con.execute("DELETE FROM locations WHERE zone=?", (z,))
+            con.execute("DELETE FROM zones WHERE code=?", (z,))
+    full = dict(json.load(open(CFG_PATH, encoding="utf-8"))) if os.path.exists(CFG_PATH) else {}
+    full.update(demo_loaded=False, demo_zones=[])
+    save_cfg(full)
+    log(con, (request.json or {}).get("operator") or "系统", "清除示例数据", detail={"标签数": len(uids)})
+    con.commit()
+    return jsonify(ok=True, labels=len(uids))
 
 
 @app.get("/api/overview")
@@ -948,6 +1031,8 @@ def api_overview():
              "avg_days": round(sum(days) / len(days), 1) if days else 0,
              "avg_days_prev": round(sum(pdays) / len(pdays), 1) if pdays else 0},
         products=prod, zones=zl, updated=now_str(),
+        demo=bool(cfg.get("demo_loaded")) and bool(con.execute("SELECT 1 FROM items WHERE note=?", (DEMO_NOTE,)).fetchone()),
+        empty=not con.execute("SELECT 1 FROM items").fetchone(),
         cfg=cat_cfg(cfg))
 
 
@@ -1398,20 +1483,20 @@ def api_zone_del(code):
 
 # ---------------------------------------------------------------- 邮件提醒
 def build_mails(con, cfg):
-    """按 OEM 担当分组，收集超期未处理（红色）件。"""
+    """按 OEM 负责人分组，收集超期未处理（红色）件。"""
     owners = {r["name"]: dict(r) for r in con.execute("SELECT * FROM owners")}
     groups = {}
     for r in con.execute("SELECT * FROM items WHERE status='在库' ORDER BY in_date"):
         e = enrich(r, cfg)
         if e["level"] == "red":
-            groups.setdefault(e.get("oem_owner") or "（未指定担当）", []).append(e)
+            groups.setdefault(e.get("oem_owner") or "（未指定负责人）", []).append(e)
     mails = []
     for owner, items in groups.items():
         o = owners.get(owner, {})
         to = o.get("email")
         cc = o.get("manager_email")
         lines = [f"{o.get('name', owner)}：", "",
-                 f"以下 {len(items)} 个标签的售后旧件已到保管期限，请确认处理（延期需科长批准 / 出库 / 处置）。", ""]
+                 f"以下 {len(items)} 个标签的物品已到保管期限，请确认处理（延期需主管批准 / 出库 / 处置）。", ""]
         lines.append("库位      编号              类别        客户   车型        部品   数量  入库日期     在库天数  抱怨内容")
         for i in items:
             lines.append(f"{i['location'] or '未上架':<9} {i['uid']:<17} {i.get('category') or '':<8} {i.get('customer') or '':<6} "
@@ -1424,13 +1509,13 @@ def build_mails(con, cfg):
             i['location'] or '未上架', i['uid'], i.get('category') or '', i.get('customer') or '', i.get('vehicle') or '', i.get('part') or '',
             i['qty'], i['in_date'], i['days'], i.get('complaint') or '']) + "</tr>" for i in items)
         html = (f"<div style='font-family:微软雅黑,Arial;font-size:14px;color:#222'><p>{o.get('name', owner)}：</p>"
-                f"<p>以下 <b style='color:#C00000'>{len(items)}</b> 个标签的售后旧件已到保管期限，"
-                f"请确认处理（延期需科长批准 / 出库 / 处置）。</p>"
+                f"<p>以下 <b style='color:#C00000'>{len(items)}</b> 个标签的物品已到保管期限，"
+                f"请确认处理（延期需主管批准 / 出库 / 处置）。</p>"
                 f"<table style='border-collapse:collapse;font-size:13px'><tr>{th}</tr>{trs}</table>"
                 f"<p>处理方式：在仓库看板平台【超期处理】页面操作，或联系仓库现场。</p>"
                 f"<p style='color:#666'>—— {htmlmod.escape(cfg.get('board_title') or '仓库看板平台')}</p></div>")
         mails.append({"owner": owner, "to": to, "cc": cc, "count": len(items), "html": html,
-                      "subject": f"【旧件超期提醒】{owner} 名下 {len(items)} 件已超保管期 {today():%Y-%m-%d}",
+                      "subject": f"【超期提醒】{owner} 名下 {len(items)} 件已超保管期 {today():%Y-%m-%d}",
                       "body": "\n".join(lines)})
     return mails
 
@@ -1450,7 +1535,7 @@ def send_mails(con, cfg, operator="系统定时"):
         msg.add_alternative(m["html"], subtype="html")
         status = ""
         if not m["to"]:
-            status = "未发送：该担当没有登记邮箱"
+            status = "未发送：该负责人没有登记邮箱"
         elif cfg.get("smtp_host"):
             try:
                 if smtp is None:
@@ -1559,7 +1644,7 @@ def api_mail_drafts():
             f.write(bytes(msg))
         status = "已在 Outlook 打开，请检查后点「发送」"
         if not m["to"]:
-            status = "该担当没有登记邮箱，已打开，请手动填写收件人"
+            status = "该负责人没有登记邮箱，已打开，请手动填写收件人"
         try:
             _open_mail_file(fn)
         except Exception as ex:  # noqa
@@ -1661,7 +1746,7 @@ def find_old_data(old_base=None):
         if _is_board_data(d):
             return d
     home = os.path.expanduser("~")
-    # 程序文件夹的上一级、上两级（新旧版本常解压在同一个地方，例如 桌面\v1.1.5\售后旧件仓库看板 和 桌面\v1.1.6\…）
+    # 程序文件夹的上一级、上两级（新旧版本常解压在同一个地方，例如 桌面\v1.1.5\售后仓库管理看板 和 桌面\v1.1.6\…）
     roots = [(os.path.dirname(BASE), 2), (os.path.dirname(os.path.dirname(BASE)), 3), (home, 1)]
     if os.name == "nt":   # Mac 上读桌面、文稿会弹隐私授权，只在 Windows 上找
         roots += [(os.path.join(home, x), 3) for x in ("Desktop", "Downloads", "Documents", "桌面", "下载", "文档")]
@@ -1707,7 +1792,7 @@ def migrate_data(src):
     b.close()
     try:
         with open(os.path.join(src, "数据已迁移到新位置.txt"), "w", encoding="utf-8") as f:
-            f.write(f"{now_str()} 售后旧件仓库看板 v{VERSION} 已把这里的数据复制到：\n{DATA}\n\n"
+            f.write(f"{now_str()} 售后仓库管理看板 v{VERSION} 已把这里的数据复制到：\n{DATA}\n\n"
                     "以后看板使用新位置的数据。这个文件夹里的数据不再更新，确认新版本数据正常后，可以删除旧的程序文件夹。\n"
                     "请不要再打开旧版本的程序，否则会用到这里的旧数据。\n")
     except OSError:

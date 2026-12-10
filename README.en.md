@@ -4,10 +4,10 @@
 
 # After-Sales Warehouse Board
 
-**Scan-in, bin locations, overdue alerts and label printing for an after-sales returned-parts warehouse, in one local web page**
+**Scan-in, bin locations, overdue alerts and label printing for any warehouse that keeps items for a set period, in one local web page**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/github/v/release/guangjie2023-cell/aftersales-warehouse-board)](../../releases)
+[![Release](https://img.shields.io/github/v/release/guangjie2023-cell/aftersales-warehouse-board)](https://github.com/guangjie2023-cell/aftersales-warehouse-board/releases)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB)
 ![Platform](https://img.shields.io/badge/Windows%20%7C%20macOS-lightgrey)
 
@@ -21,7 +21,7 @@
 
 ## About
 
-Returned parts from after-sales have to be received, shelved and kept for a set period, then extended, shipped out or scrapped. With paper and Excel, parts get lost, deadlines slip, and nobody knows who moved what.
+Items that must be kept for a set period (after-sales returns, defective parts, items awaiting inspection, customer-held stock...) have to be received, shelved and kept, then extended, shipped out or scrapped. With paper and Excel, parts get lost, deadlines slip, and nobody knows who moved what.
 
 This board brings those steps into one page: scan a label to receive a part, and see stock and overdue status on a wall screen at a glance. All data stays on the local PC. It needs no server and no internet. **Free to use under the MIT License.**
 
@@ -59,10 +59,11 @@ No code changes needed. Everything is in Settings (设置):
 
 **Option 1: full package (recommended)**
 
-1. Download the latest zip from [Releases](../../releases) and unzip it to a fixed folder.
+1. **[Download the latest full package](https://github.com/guangjie2023-cell/aftersales-warehouse-board/releases/latest/download/aftersales-warehouse-board.zip)** (or pick a version under [Releases](https://github.com/guangjie2023-cell/aftersales-warehouse-board/releases)) and unzip it to a fixed folder. It bundles the dependencies and screenshots; no internet install needed.
 2. Install [Python 3.10+](https://www.python.org/downloads/) (on Windows, tick "Add python.exe to PATH").
 3. Windows: run `创建桌面图标.bat` once, then use the desktop icon.
-   Mac: run `Mac首次使用.command` once, then open `售后旧件仓库看板.app`.
+   Mac: run `Mac首次使用.command` once, then open `售后仓库管理看板.app`.
+4. The board starts empty. Click **「载入示例数据」 (Load sample data)** on the home page to see it full; when done, click 「示例数据 · 点此清除」 at the top to remove it. Your real data is not affected.
 
 **Option 2: from source**
 
@@ -73,7 +74,7 @@ pip install -r requirements.txt
 python app.py          # then open http://127.0.0.1:8765
 ```
 
-Environment variables: `PORT` sets the port; `WAREHOUSE_DATA` sets the data folder (default `~/售后旧件仓库看板数据`).
+Environment variables: `PORT` sets the port; `WAREHOUSE_DATA` sets the data folder (default `~/售后仓库管理看板数据`; the older `~/售后旧件仓库看板数据` keeps being used if it exists).
 
 ## Docs
 
@@ -82,8 +83,8 @@ Environment variables: `PORT` sets the port; `WAREHOUSE_DATA` sets the data fold
 
 ## Feedback
 
-- Bugs and feature requests: [open an issue](../../issues/new/choose)
-- Questions and tips: [Discussions](../../discussions)
+- Bugs and feature requests: [open an issue](https://github.com/guangjie2023-cell/aftersales-warehouse-board/issues/new/choose)
+- Questions and tips: [Discussions](https://github.com/guangjie2023-cell/aftersales-warehouse-board/discussions)
 
 ## License
 

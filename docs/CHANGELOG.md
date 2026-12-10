@@ -1,5 +1,12 @@
 # 更新记录 / Changelog
 
+## v1.2.2（2026-12）
+- 第一次打开（空库）显示欢迎页，可一键 **载入示例数据** 看满屏效果；首页顶部可一键清除，只删示例数据。
+- 名称统一为「售后仓库管理看板」：Mac 程序、Windows 桌面图标、数据文件夹（`售后仓库管理看板数据`）。已有的 `售后旧件仓库看板数据` 文件夹会继续使用，不用搬数据。
+- 界面和说明改用通用用语：担当 → 负责人、科长 → 主管、部门示例改为「QA = 质量部」等。
+- README 下载、Issue、讨论区改为完整链接，并提供「下载最新完整包」固定链接；发布包里附带截图。
+- First run shows a welcome page with one-click sample data (removable from the home page); unified name 「售后仓库管理看板」 for the app, shortcut and data folder (old data folder still used); generic wording; fixed README links; screenshots included in the release zip.
+
 ## v1.2.1（2026-12）
 - 首页改版，问题优先：顶部提醒（未上架、拆解分析超过 7 天未登记）、类别卡片（点击整页只看该类）、超期待处理 TOP 5、产品按超期优先排序、有超期的类别和库区带红点。
 - 在库趋势改为柱状图，可按类别 / 按客户切换，点图例只看一项；数据不足 3 个月时按天显示。

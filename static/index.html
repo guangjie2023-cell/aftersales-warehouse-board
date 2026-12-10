@@ -293,6 +293,10 @@ main.fit{height:calc(100vh - 78px);overflow:hidden;display:flex;flex-direction:c
   .lab{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 @media (max-width:900px){.charts{grid-template-columns:1fr} nav{width:110px} nav a{padding:10px 12px}}
+.welcome{max-width:760px;margin:60px auto;background:#fff;border:1px solid #E5E7EB;border-radius:12px;padding:36px 40px}
+.welcome h2{margin:0 0 12px;font-size:26px;color:#1F3B73}.welcome p{font-size:16px;line-height:1.8;color:#404040}
+.welcome .row{display:flex;gap:12px;flex-wrap:wrap;margin:22px 0 14px}.welcome button{font-size:15px;padding:10px 18px}
+.hl .al.demo{background:#fff;color:#1F3B73}
 </style>
 </head>
 <body>
@@ -412,7 +416,7 @@ const COLS = {
   level:['保管状态', r=>tag(r.level)], location:['库位', r=>esc(r.location||'未上架')], uid:['编号', r=>esc(r.uid)],
   category:['类别'], customer:['客户'], vehicle:['车型'], part:['部品'], qty:['数量', r=>r.qty, 'num'], complaint:['抱怨内容', null, 'wrap'],
   in_date:['入库日期'], days:['在库天数', r=>r.days??'', 'num'], due_date:['到期日', r=>esc(r.due_date||'')],
-  oem_owner:['OEM担当'], status:['状态'], out_date:['出库日期'], extended_until:['延期至'], lot:['LOT'], out_reason:['出库原因']
+  oem_owner:['负责人'], status:['状态'], out_date:['出库日期'], extended_until:['延期至'], lot:['LOT'], out_reason:['出库原因']
 };
 function itemTable(rows, cols, actions){
   if(!rows.length) return `<div class="msg info">没有符合条件的记录</div>`;
@@ -428,10 +432,10 @@ async function showDetail(uid){
   const it = j.item;
   const kv = [['编号',it.uid],['保管状态',tag(it.level)+(it.level!=='none'?`　在库 ${it.days} 天，到期日 ${it.due_date}`:'')],['状态',it.status],['类别',it.category],['库位',it.location||'未上架'],
     ['客户',it.customer],['车型',it.vehicle],['部品',it.part],['数量',it.qty],['抱怨内容',it.complaint],['LOT',it.lot],['部门',it.dept],
-    ['生产日期',it.prod_date],['维修日期',it.repair_date],['入库日期',it.in_date],['OEM担当',it.oem_owner],['延期至',it.extended_until],
+    ['生产日期',it.prod_date],['维修日期',it.repair_date],['入库日期',it.in_date],['负责人',it.oem_owner],['延期至',it.extended_until],
     ['出库日期',it.out_date],['出库原因',it.out_reason],['原标签',it.parent_uid],['备注',it.note]].filter(x=>x[1]!==null&&x[1]!==undefined&&x[1]!=='');
   const logs = j.logs.map(l=>`<div><span class="t">${esc(l.ts)}　${esc(l.operator)}</span><br><b>${esc(l.action)}</b> ${l.loc_from||l.loc_to?`${esc(l.loc_from||'')} → ${esc(l.loc_to||'')}`:''} ${l.uid!==uid?`<span class="muted">（原标签 ${esc(l.uid)}）</span>`:''}<br><span class="muted">${esc(fmtDetail(l.detail))}</span></div>`).join('');
-  $('#drawer').innerHTML = `<div class="row" style="justify-content:space-between"><h3 style="margin:0">旧件详情</h3><button onclick="closeAll()">关闭</button></div><br>
+  $('#drawer').innerHTML = `<div class="row" style="justify-content:space-between"><h3 style="margin:0">详情</h3><button onclick="closeAll()">关闭</button></div><br>
     <div class="kv">${kv.map(([k,v])=>`<div>${k}</div><div>${k==='保管状态'?v:esc(v)}</div>`).join('')}</div>
     <div class="row" style="margin-bottom:16px">${it.status==='在库'?`${actBtns(it)}<button class="sm" onclick="editItem('${esc(it.uid)}')">修改信息</button>`:''}<button class="sm" onclick="go('label',{uid:'${esc(it.uid)}'})">补打标签</button><span style="flex:1"></span><button class="sm danger" onclick="doDelete('${esc(it.uid)}')">删除</button></div>
     ${anaBlock(it, j.analysis)}
@@ -467,7 +471,7 @@ async function doExtend(uid){
   const mgr = [...new Set((META.owners||[]).map(o=>o.manager).filter(Boolean))];
   openModal(`<h3>延期保管</h3>${itHead(it)}<div class="form">
     <label class="req"><span>延期至</span><input type="date" id="m_until" value="${ymd(d)}"></label>
-    <label class="req"><span>批准科长</span><input id="m_appr" list="dl_mgr">${dl('dl_mgr',mgr)}</label>
+    <label class="req"><span>批准主管</span><input id="m_appr" list="dl_mgr">${dl('dl_mgr',mgr)}</label>
     <label class="wide req"><span>延期原因</span><input id="m_reason" placeholder="例：等待客户判定责任"></label></div>
     <div class="acts"><button onclick="closeAll()">取消</button><button class="pri" id="m_ok">确认延期</button></div>`);
   $('#m_ok').onclick = async()=>{ try{ if(!$('#m_reason').value.trim()) throw new Error('请填写延期原因');
@@ -507,7 +511,7 @@ async function editItem(uid){
     ['prod_date','生产日期','date'],['repair_date','维修日期','date'],['in_date','入库日期','date'],['note','备注','text']];
   openModal(`<h3>修改信息</h3><p class="muted">${esc(uid)}　修改会记入操作日志（改前 → 改后）</p><div class="form">
     ${F.map(([k,n,t,l])=>`<label class="${k==='complaint'||k==='note'?'wide':''}"><span>${n}</span><input type="${t}" id="e_${k}" value="${esc(it[k]||'')}" ${l?`list="${l}"`:''}></label>`).join('')}
-    <label><span>OEM担当</span><select id="e_oem_owner">${ownerOpts(it.oem_owner)}</select></label>
+    <label><span>负责人</span><select id="e_oem_owner">${ownerOpts(it.oem_owner)}</select></label>
     <label><span>类别（决定保管周期）</span><select id="e_category">${catOpts(it.category)}</select></label></div>
     ${dl('dl_c',META.customers)}${dl('dl_v',META.vehicles)}${dl('dl_p',META.complaints)}
     <div class="acts"><button onclick="closeAll()">取消</button><button class="pri" id="m_ok">保存</button></div>`);
@@ -521,8 +525,15 @@ const P = {};
 let OV_CAT = '', OV_DIM = 'cat', OV_ONLY = '';
 function ovDim(d){ OV_DIM = d; OV_ONLY = ''; P.overview($('#main')); }
 function ovCat(n){ OV_CAT = OV_CAT===n ? '' : n; OV_ONLY = ''; P.overview($('#main')); }
+async function demoLoad(){ try{ const r=await api('/api/demo/load',{operator:($('#operator').value.trim())||'系统'}); await loadMeta(); toast(`已载入 ${r.labels} 个示例标签`); go('overview'); }catch(e){ toast(e.message,false); } }
+function demoClear(){ openModal(`<h3>清除示例数据？</h3><p>会删除全部标着「示例数据」的记录，以及载入时自动新建的空库区。你自己登记的数据不受影响。</p><div class="acts"><button onclick="closeAll()">取消</button><button class="pri" id="m_ok">清除</button></div>`);
+  $('#m_ok').onclick = async()=>{ try{ const r=await api('/api/demo/clear',{operator:($('#operator').value.trim())||'系统'}); closeAll(); await loadMeta(); toast(`已清除 ${r.labels} 个示例标签`); go('overview'); }catch(e){ toast(e.message,false); } }; }
 P.overview = async el=>{
   const o = await api('/api/overview'+(OV_CAT?'?cat='+encodeURIComponent(OV_CAT):'')); const k = o.kpi, f = o.flow;
+  if(o.empty && !OV_CAT){ CH.forEach(c=>c.destroy()); CH=[]; el.innerHTML = `<div class="welcome"><h2>欢迎使用</h2>
+    <p>库里还没有数据。可以先载入一批<b>示例数据</b>，看看看板满屏时的样子；看完在首页顶部一键清除，不影响之后登记的真实数据。</p>
+    <div class="row"><button class="pri" onclick="demoLoad()">载入示例数据</button><button onclick="go('label')">直接开始：打印标签</button><button onclick="go('settings')">先去设置（标题、类别、logo）</button></div>
+    <p class="muted">建议顺序：【设置】改看板标题、类别和保管天数 →【库区管理】建库区 → 打印标签、扫码入库。</p></div>`; return; }
   if(OV_CAT && !o.sel) OV_CAT='';
   const byCat = !o.sel && OV_DIM==='cat', SER = byCat ? o.category_series : o.customer_series;
   const ONLY = SER.find(x=>x.name===OV_ONLY);
@@ -530,7 +541,7 @@ P.overview = async el=>{
   const diff = (now, prev, unit='', lowerBetter=true)=>{ if(prev===null||prev===undefined) return ''; const d=Math.round((now-prev)*10)/10; if(!d) return `<span class="cmp">与上月末持平</span>`;
     const bad = lowerBetter ? d>0 : d<0; return `<span class="cmp ${bad?'bad':'good'}">${d>0?'▲':'▼'} ${Math.abs(d)}${unit}　上月末 ${prev}${unit}</span>`; };
   el.innerHTML = `<div class="ovw">
-  <div class="hl"><span class="dot"></span><span>${esc(o.headline)}</span>${o.alerts.map(a=>`<span class="al" onclick="go('${a.go}')">⚠ ${esc(a.text)}</span>`).join('')}<span class="upd">更新 ${esc(String(o.updated).slice(5,16))} · 每 5 分钟刷新</span></div>
+  <div class="hl"><span class="dot"></span><span>${esc(o.headline)}</span>${o.alerts.map(a=>`<span class="al" onclick="go('${a.go}')">⚠ ${esc(a.text)}</span>`).join('')}${o.demo?`<span class="al demo" onclick="demoClear()">示例数据 · 点此清除</span>`:''}<span class="upd">更新 ${esc(String(o.updated).slice(5,16))} · 每 5 分钟刷新</span></div>
   <div class="cats" style="grid-template-columns:repeat(${Math.min(Math.max(o.categories.length,1),4)},minmax(0,1fr))">
     ${o.categories.map(c=>{ const t=c.green+c.yellow+c.red||1;
       return `<div class="cat ${c.red?'alert':''} ${o.sel===c.name?'on':''} ${o.sel&&o.sel!==c.name?'dim':''}" onclick="ovCat('${esc(c.name)}')">
@@ -668,7 +679,7 @@ async function scanIn(code){
     <label class="req"><span>数量</span><input id="f_qty" type="number" min="1" value="${v('qty',1)}"></label>
     <label class="req"><span>客户</span><input id="f_customer" value="${v('customer')}" list="dl_c"></label>
     <label class="req"><span>车型</span><input id="f_vehicle" value="${v('vehicle')}" list="dl_v"></label>
-    <label class="req"><span>OEM担当</span><select id="f_oem_owner">${ownerOpts(p.oem_owner)}</select></label>
+    <label class="req"><span>负责人</span><select id="f_oem_owner">${ownerOpts(p.oem_owner)}</select></label>
     <label class="req"><span>类别（决定保管周期）</span><select id="f_category">${catOpts(p.category)}</select></label>
     <label class="wide req"><span>抱怨内容</span><input id="f_complaint" value="${v('complaint')}" list="dl_p"></label>
     <label><span>生产日期</span><input id="f_prod_date" type="date" value="${v('prod_date')}"></label>
@@ -691,7 +702,7 @@ async function scanIn(code){
   else $('#f_'+miss[0][0]).focus();
 }
 let IN_LAST = null;
-function inMissing(){ return [['part','部品'],['customer','客户'],['vehicle','车型'],['oem_owner','OEM担当'],['complaint','抱怨内容']].filter(([k])=>!($('#f_'+k)?.value||'').trim()); }
+function inMissing(){ return [['part','部品'],['customer','客户'],['vehicle','车型'],['oem_owner','负责人'],['complaint','抱怨内容']].filter(([k])=>!($('#f_'+k)?.value||'').trim()); }
 // 入库页扫到库位码：有待保存的新标签 → 填入库位并保存；刚扫过的在库标签 → 直接上架 / 移库
 async function inLoc(code){
   if($('#f_save')){
@@ -841,13 +852,13 @@ let OD_TAB = 'red';
 P.overdue = async el=>{
   const j = await api('/api/items?level='+OD_TAB);
   const cnt = {red:0,yellow:0}; (await api('/api/items?level=red,yellow')).items.forEach(r=>cnt[r.level]++);
-  el.innerHTML = `<h2>超期处理</h2><p class="hint">超期件需要确认：延期（需科长批准）、出库、处置或转库。每次处理都记入操作日志。保管期按类别：${catRule()}。</p>
+  el.innerHTML = `<h2>超期处理</h2><p class="hint">超期件需要确认：延期（需主管批准）、出库、处置或转库。每次处理都记入操作日志。保管期按类别：${catRule()}。</p>
   <div class="tabs"><button class="${OD_TAB==='red'?'on':''}" onclick="OD_TAB='red';refresh()">超期 ${cnt.red}</button><button class="${OD_TAB==='yellow'?'on':''}" onclick="OD_TAB='yellow';refresh()">临期 ${cnt.yellow}</button></div>
   <div id="od_tbl">${itemTable(j.items, ['level','location','uid','category','customer','vehicle','part','qty','complaint','in_date','days','due_date','oem_owner'], actBtns)}</div>
   <div class="panel" style="margin-top:16px" id="mailpanel"><h3>超期邮件提醒</h3>${isTerm() ? `<p class="muted">这台电脑是现场终端，超期提醒邮件在主机（大屏那台）上发送。</p><div class="row"><button onclick="mailPreview()">预览今天的邮件</button></div>` : META.cfg?.smtp_host ? `
-    <p class="muted">每天 ${META.cfg?.mail_time||'08:30'} 自动检查一次，按 OEM 担当分组发给本人并抄送科长。</p>
+    <p class="muted">每天 ${META.cfg?.mail_time||'08:30'} 自动检查一次，按 OEM 负责人分组发给本人并抄送主管。</p>
     <div class="row"><button onclick="mailPreview()">预览今天的邮件</button><button class="pri" onclick="mailRun()">立即发送</button></div>` : `
-    <p class="muted">用本机 Outlook 手动发送：点「在 Outlook 中生成邮件」，每位 OEM 担当一封，自动打开为待发送的新邮件（收件人、抄送科长、超期明细都已填好），检查后点 Outlook 的「发送」。全部发完后回来点「我已发送」，看板记下今天已发，当天不再提醒。</p>
+    <p class="muted">用本机 Outlook 手动发送：点「在 Outlook 中生成邮件」，每位 OEM 负责人一封，自动打开为待发送的新邮件（收件人、抄送主管、超期明细都已填好），检查后点 Outlook 的「发送」。全部发完后回来点「我已发送」，看板记下今天已发，当天不再提醒。</p>
     <div class="row"><button onclick="mailPreview()">预览今天的邮件</button><button class="pri" onclick="mailDrafts()">在 Outlook 中生成邮件</button><button onclick="mailSent()">我已发送</button><span id="mail_st" class="muted"></span></div>`}<div id="mail_res"></div></div>`;
   if(!META.cfg?.smtp_host && !isTerm()) api('/api/mail/status').then(s=>{ const e=$('#mail_st'); if(e) e.innerHTML = s.sent ? '<b style="color:var(--green)">✓ 今天已发送</b>' : (s.owners ? `今天待发送 ${s.owners} 封` : '今天没有超期件'); }).catch(()=>{});
   bindRows(el);
@@ -858,13 +869,13 @@ async function mailPreview(){
 }
 async function mailRun(){
   try{ const j = await api('/api/mail/run', {operator:op()});
-    $('#mail_res').innerHTML = `<table style="margin-top:12px"><tr><th>担当</th><th>收件人</th><th>抄送</th><th class="num">件数</th><th>结果</th></tr>${j.result.map(r=>`<tr><td>${esc(r.owner)}</td><td>${esc(r.to||'')}</td><td>${esc(r.cc||'')}</td><td class="num">${r.count}</td><td>${esc(r.status)}</td></tr>`).join('')||'<tr><td colspan=5>无超期件</td></tr>'}</table>`;
+    $('#mail_res').innerHTML = `<table style="margin-top:12px"><tr><th>负责人</th><th>收件人</th><th>抄送</th><th class="num">件数</th><th>结果</th></tr>${j.result.map(r=>`<tr><td>${esc(r.owner)}</td><td>${esc(r.to||'')}</td><td>${esc(r.cc||'')}</td><td class="num">${r.count}</td><td>${esc(r.status)}</td></tr>`).join('')||'<tr><td colspan=5>无超期件</td></tr>'}</table>`;
   }catch(e){ if(e.message!=='no operator') toast(e.message,false); }
 }
 
 async function mailDrafts(){
   try{ const j = await api('/api/mail/drafts', {operator:op()});
-    $('#mail_res').innerHTML = j.result.length ? `<table style="margin-top:12px"><tr><th>担当</th><th>收件人</th><th>抄送</th><th class="num">件数</th><th>结果</th></tr>${j.result.map(r=>`<tr><td>${esc(r.owner)}</td><td>${esc(r.to||'')}</td><td>${esc(r.cc||'')}</td><td class="num">${r.count}</td><td>${esc(r.status)}</td></tr>`).join('')}</table>
+    $('#mail_res').innerHTML = j.result.length ? `<table style="margin-top:12px"><tr><th>负责人</th><th>收件人</th><th>抄送</th><th class="num">件数</th><th>结果</th></tr>${j.result.map(r=>`<tr><td>${esc(r.owner)}</td><td>${esc(r.to||'')}</td><td>${esc(r.cc||'')}</td><td class="num">${r.count}</td><td>${esc(r.status)}</td></tr>`).join('')}</table>
       <p class="muted">Outlook 里每封检查后点「发送」。都发完后点上面的「我已发送」。邮件文件也保存在：${esc(j.folder)}</p>` : '<div class="msg ok">今天没有超期件，不用发邮件。</div>';
   }catch(e){ if(e.message!=='no operator') toast(e.message,false); }
 }
@@ -887,7 +898,7 @@ let SQ = {status:'在库'};
 P.search = async (el, args)=>{
   if(args) SQ = Object.assign({status:'在库'}, args);
   const zones = META.zones||[];
-  el.innerHTML = `<h2>搜索 / 导出</h2><p class="hint">输入任意关键字（客户、车型、抱怨内容、担当、库位、编号、LOT……），多个关键字用空格隔开；也可以直接扫标签查找。</p>
+  el.innerHTML = `<h2>搜索 / 导出</h2><p class="hint">输入任意关键字（客户、车型、抱怨内容、负责人、库位、编号、LOT……），多个关键字用空格隔开；也可以直接扫标签查找。</p>
   <div class="panel"><div class="row"><input class="scan" id="q" placeholder="关键字或扫码" value="${esc(SQ.q||'')}" style="max-width:420px;font-size:15px;padding:8px 10px;border-width:1px"><button class="pri" id="q_go">搜索</button><button id="q_clr">清空条件</button></div>
   <div class="row" style="margin-top:10px">
     <select id="q_status">${['在库','已出库','已换标','误登记','全部'].map(s=>`<option ${SQ.status===s?'selected':''}>${s}</option>`).join('')}</select>
@@ -895,7 +906,7 @@ P.search = async (el, args)=>{
     <select id="q_level"><option value="">保管状态：全部</option>${['red','yellow','green'].map(l=>`<option value="${l}" ${SQ.level===l?'selected':''}>${LV[l]}</option>`).join('')}</select>
     <select id="q_customer"><option value="">客户：全部</option>${(META.customers||[]).map(c=>`<option ${SQ.customer===c?'selected':''}>${esc(c)}</option>`).join('')}</select>
     <select id="q_vehicle"><option value="">车型：全部</option>${(META.vehicles||[]).map(c=>`<option ${SQ.vehicle===c?'selected':''}>${esc(c)}</option>`).join('')}</select>
-    <select id="q_oem_owner"><option value="">担当：全部</option>${(META.owners||[]).map(o=>`<option ${SQ.oem_owner===o.name?'selected':''}>${esc(o.name)}</option>`).join('')}</select>
+    <select id="q_oem_owner"><option value="">负责人：全部</option>${(META.owners||[]).map(o=>`<option ${SQ.oem_owner===o.name?'selected':''}>${esc(o.name)}</option>`).join('')}</select>
     <select id="q_zone"><option value="">区域：全部</option>${zones.map(z=>`<option value="${esc(z)}" ${SQ.zone===z?'selected':''}>${zn(z)}</option>`).join('')}</select>
     <span class="muted">入库日期</span><input type="date" id="q_date_from" value="${SQ.date_from||''}"> – <input type="date" id="q_date_to" value="${SQ.date_to||''}">
   </div></div>
@@ -940,7 +951,7 @@ P.trend = async el=>{
     <div class="panel"><h3>月度入库件数（按车型）</h3><div class="cv"><canvas id="c1"></canvas></div></div>
     <div class="panel"><h3>月度入库件数（按客户）</h3><div class="cv"><canvas id="c2"></canvas></div></div>
     <div class="panel"><h3>月末超期标签数</h3><div class="cv"><canvas id="c3"></canvas></div><p class="note">口径：每月最后一天仍在库、且按所属类别已到保管天数的标签数，不扣除延期。</p></div>
-    <div class="panel"><h3>当前超期件分布</h3><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div><div class="muted">按车型</div><div class="cv"><canvas id="c4"></canvas></div></div><div><div class="muted">按 OEM 担当</div><div class="cv"><canvas id="c5"></canvas></div></div></div></div>
+    <div class="panel"><h3>当前超期件分布</h3><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div><div class="muted">按车型</div><div class="cv"><canvas id="c4"></canvas></div></div><div><div class="muted">按 OEM 负责人</div><div class="cv"><canvas id="c5"></canvas></div></div></div></div>
   </div><p class="note">数据来源：本平台入库登记；不含已换标的旧记录。更新时间 ${t.updated}。</p>`;
   const axis = {grid:{color:'#EEF0F3'}, ticks:{color:'#595959'}};
   const base = {responsive:true, maintainAspectRatio:false, plugins:{legend:{position:'bottom', labels:{boxWidth:12, color:'#333'}}}, scales:{x:{...axis, stacked:true, grid:{display:false}}, y:{...axis, stacked:true, beginAtZero:true}}};
@@ -1010,7 +1021,7 @@ function zoneDel(code, labels){
 P.settings = async el=>{
   const s = await api('/api/settings'); const c = s.cfg;
   if(isTerm()){
-    el.innerHTML = `<h2>设置</h2><div class="msg info">这台电脑是<b>现场终端</b>：类别、担当、库区、邮件等设置以主机（大屏那台）为准，请到主机上修改。</div>${syncPanel(c)}
+    el.innerHTML = `<h2>设置</h2><div class="msg info">这台电脑是<b>现场终端</b>：类别、负责人、库区、邮件等设置以主机（大屏那台）为准，请到主机上修改。</div>${syncPanel(c)}
     <div class="panel" style="margin-top:24px"><h3>数据存放位置</h3><p class="muted">现场终端上的数据是主机数据的副本，每次同步自动更新。</p>
       <div class="row"><code style="padding:6px 8px;background:#F3F5F8;border-radius:4px">${esc(s.data_dir||'')}</code><button class="sm" id="c_open">打开数据文件夹</button></div></div>`;
     $('#c_open').onclick = async()=>{ try{ await api('/api/open_data', {}); }catch(e){ toast(e.message,false); } };
@@ -1021,11 +1032,11 @@ P.settings = async el=>{
     <button class="sm" style="margin-top:8px" onclick="catRow({name:'',yellow_days:25,retention_days:30,active:true},0)">添加类别</button></div>
   <div class="panel"><h3>看板</h3><div class="form">
     <label><span>看板起始月份（月度图从此月开始，最多显示 12 个月）</span><input type="month" id="c_start_month" value="${esc(c.start_month||'2026-12')}"></label></div></div>
-  <div class="panel"><h3>OEM 担当与邮箱</h3><p class="muted">超期邮件发给担当本人，抄送所属科长。</p>
-    <table id="t_own"><thead><tr><th>担当姓名</th><th>担当邮箱</th><th>科长</th><th>科长邮箱</th><th></th></tr></thead><tbody></tbody></table>
+  <div class="panel"><h3>OEM 负责人与邮箱</h3><p class="muted">超期邮件发给负责人本人，抄送所属主管。</p>
+    <table id="t_own"><thead><tr><th>负责人姓名</th><th>负责人邮箱</th><th>主管</th><th>主管邮箱</th><th></th></tr></thead><tbody></tbody></table>
     <button class="sm" style="margin-top:8px" onclick="addRow('t_own',['','','',''])">添加一行</button></div>
-  <div class="panel"><h3>客户 → 默认担当</h3><p class="muted">入库时选了客户，自动带出担当（仍可手动改）。</p>
-    <table id="t_co"><thead><tr><th>客户</th><th>默认担当</th><th></th></tr></thead><tbody></tbody></table>
+  <div class="panel"><h3>客户 → 默认负责人</h3><p class="muted">入库时选了客户，自动带出负责人（仍可手动改）。</p>
+    <table id="t_co"><thead><tr><th>客户</th><th>默认负责人</th><th></th></tr></thead><tbody></tbody></table>
     <button class="sm" style="margin-top:8px" onclick="addRow('t_co',['',''])">添加一行</button></div>
   <div class="panel"><h3>邮件</h3><div class="form">
     <label><span>每天检查时间</span><input type="time" id="c_mail_time" value="${c.mail_time}"></label>
@@ -1045,7 +1056,7 @@ P.settings = async el=>{
       <label><span>标语</span><input id="c_slogan" value="${esc(c.slogan||'')}" placeholder="如 【品质】第一，{安全}至上"></label>
       <label><span>副标语</span><input id="c_slogan2" value="${esc(c.slogan2||'')}" placeholder="如 每一件都{可追溯}，可留空"></label>
       <label><span>部门代码</span><input id="c_dept_code" value="${esc(c.dept_code||'')}" placeholder="写入标签二维码，如 QA"></label>
-      <label><span>部门名称</span><input id="c_dept_name" value="${esc(c.dept_name||'')}" placeholder="扫码时显示，如 品保"></label>
+      <label><span>部门名称</span><input id="c_dept_name" value="${esc(c.dept_name||'')}" placeholder="扫码时显示，如 质量部"></label>
     </div>
     <div class="row" style="margin-top:8px"><button class="pri" id="c_brand_save">保存外观</button></div>
     <div class="row" style="margin-top:12px"><span class="muted">logo（左上角，PNG，透明背景、高度 100 像素以上更清晰，选好立即生效）</span><img src="/api/logo?t=${Date.now()}" style="height:32px;border:1px solid var(--line);padding:6px;border-radius:4px;background:#fff" id="c_logo_prev"><input type="file" id="c_logo" accept="image/png"></div></div>
@@ -1156,7 +1167,7 @@ async function anaView(box){
     ${j.rows.length?`<div class="tbl"><table><thead><tr><th></th><th>状态</th><th>编号</th><th>部品</th><th>客户</th><th>车型</th><th class="num">数量</th><th>抱怨内容</th><th>出库日期</th><th>结果</th><th>问题</th><th>报告号</th><th>分析人</th><th>完成日期</th></tr></thead><tbody>
       ${j.rows.map(r=>`<tr class="click" data-uid="${esc(r.uid)}"><td><button class="sm ${r.status==='已完成'?'':'pri'}" onclick="anaForm('${esc(r.uid)}')">${r.status==='已完成'?'修改':'登记'}</button></td><td>${astTag(r.status)}</td><td>${esc(r.uid)}</td><td>${esc(r.part||'')}</td><td>${esc(r.customer||'')}</td><td>${esc(r.vehicle||'')}</td><td class="num">${r.out_qty||r.qty}</td><td class="wrap">${esc(r.complaint||'')}</td><td>${esc(r.out_date||'')}</td>
         <td>${aresTag(r.result)}</td><td class="wrap">${esc(r.problem||'')}</td><td><b>${esc(r.report_no||'')}</b></td><td>${esc(r.analyst||'')}</td><td>${esc(r.done_date||'')}</td></tr>`).join('')}</tbody></table></div>`
-      :`<div class="msg info">${ANA_TAB==='待分析'?'没有待分析的旧件。扫码出库时去向选「拆解分析」，就会出现在这里。':'没有符合条件的记录'}</div>`}</div>`;
+      :`<div class="msg info">${ANA_TAB==='待分析'?'没有待分析的记录。扫码出库时去向选「拆解分析」，就会出现在这里。':'没有符合条件的记录'}</div>`}</div>`;
   bindRows(box);
   box.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{ ANA_TAB=b.dataset.t; anaView(box); });
   const q = ()=>{ ANA_Q=$('#ana_q').value.trim(); anaView(box); };
@@ -1173,7 +1184,7 @@ async function anaForm0(uid){
     <div class="form" style="grid-template-columns:70px 1fr;align-items:center;gap:14px 12px;margin-top:14px">
       <b>结果</b><div class="rbtn">${['良好','不良'].map(x=>`<label style="min-width:110px;justify-content:center"><input type="radio" name="a_res" value="${x}" ${a.result===x?'checked':''}>${aresTag(x)}</label>`).join('')}</div>
       <b>问题</b><input id="a_problem" list="dl_aprob" value="${esc(a.problem && a.problem!=='无异常' ? a.problem : '')}" placeholder="选「不良」时填写，如 齿条磨损">
-      <b>报告号</b><input id="a_report_no" value="${esc(a.report_no||'')}" placeholder="MES 报告编号">
+      <b>报告号</b><input id="a_report_no" value="${esc(a.report_no||'')}" placeholder="分析报告编号">
     </div>${dl('dl_aprob', ANA_PROB.filter(x=>x!=='无异常'))}
     <p class="muted" style="margin:12px 0 0">分析人（${esc(a.analyst||$('#operator').value)}）和日期自动记录。</p>
     <div class="acts"><button onclick="closeAll()">取消</button><button class="pri" id="a_ok">保存</button></div>`);
@@ -1296,12 +1307,12 @@ function lbProd(box){
     <label><span>日期</span><input id="l_label_date" type="date" value="${ymd()}"></label>
     <label><span>人名</span><input id="l_person" value="${esc(L.person || $('#operator').value)}"></label>
     <label><span>部门代码</span><input id="l_dept" value="${esc(L.dept && L.dept!=='PB' ? L.dept : (META.cfg?.dept_code||'QA'))}" placeholder="${esc((META.cfg?.dept_code||'QA')+' = '+(META.cfg?.dept_name||''))}"></label>
-    <label class="wide"><span>备注（印在二维码下方）</span><input id="l_remark" list="dl_rm" value="${v('remark')}" placeholder="如 无偿出库保留"></label>
+    <label class="wide"><span>备注（印在二维码下方）</span><input id="l_remark" list="dl_rm" value="${v('remark')}" placeholder="如 客户保留"></label>
     <label class="wide"><span>抱怨内容（不印在标签上，扫码入库时自动带出）</span><input id="l_complaint" list="dl_p" value="${v('complaint')}"></label>
-    <label><span>OEM担当（入库用）</span><select id="l_oem_owner">${ownerOpts(L.oem_owner)}</select></label>
+    <label><span>负责人（入库用）</span><select id="l_oem_owner">${ownerOpts(L.oem_owner)}</select></label>
     <label><span>打印份数</span><input id="l_copies" type="number" min="1" max="200" value="1"></label>
-  </div>${dl('dl_c',META.customers)}${dl('dl_v',META.vehicles)}${dl('dl_p',META.complaints)}${dl('dl_pt',META.parts)}${dl('dl_rm',['无偿出库保留','有偿出库保留','分析用','待判定'])}
-  <label class="row" style="margin-top:14px"><input type="checkbox" id="l_in" style="width:auto"> 打印后直接登记入库（需填客户、车型、OEM担当、抱怨内容；库位可稍后扫码上架）</label>
+  </div>${dl('dl_c',META.customers)}${dl('dl_v',META.vehicles)}${dl('dl_p',META.complaints)}${dl('dl_pt',META.parts)}${dl('dl_rm',['客户保留','返还保留','分析用','待判定'])}
+  <label class="row" style="margin-top:14px"><input type="checkbox" id="l_in" style="width:auto"> 打印后直接登记入库（需填客户、车型、负责人、抱怨内容；库位可稍后扫码上架）</label>
   <div class="row" style="margin-top:14px"><button class="pri" id="l_go">生成并打印</button><span class="muted">每份是一个独立编号的标签</span></div></div>
   <div><div class="muted" style="margin-bottom:6px">预览（小标签放大 1.6 倍，大标签按比例缩小）</div><div class="lprev"><div class="zoom" id="l_prev"></div></div></div></div>`;
   const F = ['part','qty','category','vehicle','customer','lotd','label_date','person','dept','remark','complaint','oem_owner'];
@@ -1312,7 +1323,7 @@ function lbProd(box){
   $('#l_go').onclick = async()=>{ try{
     const d = get(), operator = op(), copies = +$('#l_copies').value || 1;
     if(!d.part) throw new Error('请填写部品');
-    if($('#l_in').checked){ const miss=[['customer','客户'],['vehicle','车型'],['oem_owner','OEM担当'],['complaint','抱怨内容']].filter(([k])=>!d[k]).map(x=>x[1]); if(miss.length) throw new Error('直接入库需要填写：'+miss.join('、')); }
+    if($('#l_in').checked){ const miss=[['customer','客户'],['vehicle','车型'],['oem_owner','负责人'],['complaint','抱怨内容']].filter(([k])=>!d[k]).map(x=>x[1]); if(miss.length) throw new Error('直接入库需要填写：'+miss.join('、')); }
     const r = await api('/api/labels', {...d, copies, operator});
     try{ localStorage.setItem('lbl_last', JSON.stringify(d)); }catch(e){}
     let n = 0;

@@ -1,17 +1,17 @@
-// 售后旧件仓库看板：Mac 专用看板窗口
+// 售后仓库管理看板：Mac 专用看板窗口
 // 用系统自带的网页引擎（WKWebView）全屏显示本机平台 http://127.0.0.1:8765 ，没有浏览器的地址栏和标签栏。
 //
 // 重新编译（需要 Xcode 命令行工具），在本文件夹里运行：
 //   swiftc -O -target x86_64-apple-macos10.15 main.swift -o board_x86
 //   swiftc -O -target arm64-apple-macos10.15  main.swift -o board_arm
-//   lipo -create board_x86 board_arm -output ../售后旧件仓库看板.app/Contents/MacOS/board
-//   codesign --force --deep -s - ../售后旧件仓库看板.app
+//   lipo -create board_x86 board_arm -output ../售后仓库管理看板.app/Contents/MacOS/board
+//   codesign --force --deep -s - ../售后仓库管理看板.app
 import Cocoa
 import WebKit
 
 let PORT = 8765
 let BASE_URL = URL(string: "http://127.0.0.1:\(PORT)/")!
-let TITLE = "售后旧件仓库看板"
+let TITLE = "售后仓库管理看板"
 
 final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate {
     var window: NSWindow!

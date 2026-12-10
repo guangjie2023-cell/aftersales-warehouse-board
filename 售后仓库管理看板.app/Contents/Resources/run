@@ -1,9 +1,9 @@
 #!/bin/bash
-# 售后旧件仓库看板：在后台启动平台（运行组件已在 lib 文件夹，不需要联网安装）。
+# 售后仓库管理看板：在后台启动平台（运行组件已在 lib 文件夹，不需要联网安装）。
 # 由看板窗口程序 Contents/MacOS/board 调用：平台就绪返回 0，失败弹出提示并返回 1。
 export PATH="/Library/Frameworks/Python.framework/Versions/Current/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 export PORT=8765          # 传给 app.py，保证脚本和平台用同一个端口
-alert() { osascript -e "display alert \"售后旧件仓库看板\" message \"$1\""; }
+alert() { osascript -e "display alert \"售后仓库管理看板\" message \"$1\""; }
 up() { curl -sf -o /dev/null "http://127.0.0.1:$PORT/api/meta"; }
 DIR="$(cd "$(dirname "$0")/../../.." && pwd -P)"
 # macOS 安全隔离：程序被系统复制到临时目录运行，找不到同文件夹的 app.py
@@ -19,7 +19,9 @@ me && exit 0                      # 同一版本已在后台运行：直接打�
 # 没在运行，或者跑的是旧版本 / 其他文件夹的：启动本文件夹的平台（它会先让旧版本退出）
 cd "$DIR" || exit 1
 # v1.1.6 起数据和程序分开，放在用户目录（app.py 第一次运行时自动把旧的 data 复制过去）；日志也写在那里
-DATA_DIR="${WAREHOUSE_DATA:-$HOME/售后旧件仓库看板数据}"
+DATA_DIR="${WAREHOUSE_DATA:-$HOME/售后仓库管理看板数据}"
+# v1.2.0 及以前的数据文件夹叫「售后旧件仓库看板数据」，已有就继续用
+[ -z "$WAREHOUSE_DATA" ] && [ ! -d "$DATA_DIR" ] && [ -d "$HOME/售后旧件仓库看板数据" ] && DATA_DIR="$HOME/售后旧件仓库看板数据"
 mkdir -p "$DATA_DIR"
 if ! command -v python3 >/dev/null 2>&1 || ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then
   alert "没有找到 Python 3.10 或以上版本。请先从 python.org 下载安装 Mac 版 Python，再打开本程序。"
