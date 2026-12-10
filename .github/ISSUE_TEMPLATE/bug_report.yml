@@ -1,0 +1,36 @@
+name: 报告问题 / Bug report
+description: 程序出错或结果不对 / Something is broken or wrong
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！请不要贴出公司数据、人名、邮箱等敏感信息。
+        Thanks! Please do not include company data, names or emails.
+  - type: input
+    id: version
+    attributes:
+      label: 版本 / Version
+      description: 页面右下角或【设置】里可以看到 / Shown in Settings
+      placeholder: v1.2.0
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: 系统 / OS
+      options: [Windows 10/11, macOS, 其他 / Other]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么 / What happened
+      description: 做了哪些操作、看到什么、期望是什么 / Steps, actual result, expected result
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: 截图或日志 / Screenshots or log
+      description: 日志在数据文件夹的 app.log / Log file is app.log in the data folder

@@ -1,0 +1,22 @@
+name: 功能建议 / Feature request
+description: 想要新功能或改进 / Suggest a new feature or improvement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 现在遇到的不便 / The problem
+      description: 你们仓库是怎么用的，哪里不方便 / How you use it and what is inconvenient
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: 希望怎么改 / Your idea
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: 补充 / Anything else
+      description: 截图、标签样式、扫码格式等 / Screenshots, label samples, QR formats, etc.

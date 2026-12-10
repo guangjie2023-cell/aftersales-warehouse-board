@@ -68,6 +68,11 @@ mac_viewer/          Mac 全屏查看器源码（Swift）
 使用说明.md           中文使用手册
 ```
 
+### 反馈与交流
+
+- 发现问题或想要新功能：[提交 Issue](../../issues/new/choose)
+- 使用问题、经验分享：[讨论区 Discussions](../../discussions)
+
 ### 许可
 
 [MIT](LICENSE)：可以免费使用、修改和分发，商业用途也可以，只需保留版权声明。软件按「原样」提供，不提供任何担保。
@@ -114,6 +119,11 @@ python app.py                          # then open http://127.0.0.1:8765
 - Change the port with the `PORT` environment variable.
 - Data lives in `~/售后旧件仓库看板数据` by default; set `WAREHOUSE_DATA` to use another folder.
 - Prebuilt packages with dependencies included are on the [Releases](../../releases) page.
+
+### Feedback
+
+- Bugs and feature requests: [open an issue](../../issues/new/choose)
+- Questions and tips: [Discussions](../../discussions)
 
 ### License
 
